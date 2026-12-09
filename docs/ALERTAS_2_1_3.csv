@@ -1,0 +1,10 @@
+profile,round,issued,handled,pending,p95_ticks,p99_ticks
+2.1.2 padrão,1,192,192,0,9,10
+2.1.2 padrão,2,192,192,0,7,8
+2.1.2 padrão,3,192,192,0,7,8
+2.1.3 padrão,1,192,192,0,0,0
+2.1.3 padrão,2,192,192,0,0,0
+2.1.3 padrão,3,192,192,0,0,0
+2.1.3 responsivo,1,192,192,0,0,0
+2.1.3 responsivo,2,192,192,0,0,0
+2.1.3 responsivo,3,192,192,0,0,0

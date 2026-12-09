@@ -1,0 +1,6 @@
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('examples/src/main/java'))
+        tasks.named('jar').configure { exclude 'dev/chunkobservatory/example/**' }
+    }
+}

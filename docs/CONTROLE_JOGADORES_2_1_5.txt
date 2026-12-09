@@ -1,0 +1,21 @@
+co215player
+OBS_RUNTIME PASS occluded-nearest visible-alternate internal-wake external-wake
+OBS_CHASE count,managed,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,ai_mean_ms,ai_median_ms,ai_p95_ms,ai_p99_ms,callbacks,deferred_ticks,sightings,moving_callbacks,arrived_callbacks,decision_gap_p95_ticks,decision_gap_p99_ticks,agents_with_decision
+OBS_CHASE 1000,false,24.3594,15.0674,54.0034,70.5381,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 1000,true,27.8384,19.9294,52.6124,64.8217,4.0972,2.0109,26.8173,33.9078,21175,199,8729,5216,23,25,34,1000
+OBS_REACTION issued,handled,pending,p95_ticks,p99_ticks
+OBS_REACTION 192,192,0,2,2
+co215-pair-214
+OBS_RUNTIME PASS occluded-nearest visible-alternate internal-wake external-wake
+OBS_CHASE count,managed,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,ai_mean_ms,ai_median_ms,ai_p95_ms,ai_p99_ms,callbacks,deferred_ticks,sightings,moving_callbacks,arrived_callbacks,decision_gap_p95_ticks,decision_gap_p99_ticks,agents_with_decision
+OBS_CHASE 1000,false,27.0393,18.8340,54.6845,66.3071,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 1000,true,25.6585,17.4722,52.6531,67.9852,3.1541,2.0050,2.3811,33.7303,37807,199,17316,13644,59,8,26,1000
+OBS_REACTION issued,handled,pending,p95_ticks,p99_ticks
+OBS_REACTION 192,192,0,1,1
+co215-pair-215
+OBS_RUNTIME PASS occluded-nearest visible-alternate internal-wake external-wake
+OBS_CHASE count,managed,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,ai_mean_ms,ai_median_ms,ai_p95_ms,ai_p99_ms,callbacks,deferred_ticks,sightings,moving_callbacks,arrived_callbacks,decision_gap_p95_ticks,decision_gap_p99_ticks,agents_with_decision
+OBS_CHASE 1000,false,26.2933,18.0937,54.5840,68.9789,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 1000,true,32.6764,23.3718,61.3785,84.0881,2.5055,2.0054,3.9694,8.7701,34181,199,15347,11162,62,9,26,1000
+OBS_REACTION issued,handled,pending,p95_ticks,p99_ticks
+OBS_REACTION 192,192,0,2,2

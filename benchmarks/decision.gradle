@@ -1,0 +1,15 @@
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/decision/java'))
+        repositories {
+            exclusiveContent {
+                forRepository { maven { url = uri('https://api.modrinth.com/maven') } }
+                filter { includeModule('maven.modrinth', 'smartbrainlib') }
+            }
+        }
+        dependencies {
+            implementation('maven.modrinth:smartbrainlib:O5EpeqI3') { transitive = false }
+        }
+        tasks.named('jar').configure { exclude 'dev/chunkobservatory/benchmark/**' }
+    }
+}

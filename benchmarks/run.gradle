@@ -1,0 +1,9 @@
+// Execute with ./gradlew -I benchmarks/run.gradle runServer in a disposable development world.
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/main/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}

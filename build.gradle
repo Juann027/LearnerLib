@@ -1,0 +1,63 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = '2.1.7'
+group = 'dev.chunkobservatory'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven { url = uri('https://api.modrinth.com/maven') }
+        }
+        filter { includeModule('maven.modrinth', 'geckolib') }
+    }
+}
+
+dependencies {
+    // GeckoLib 4.9.6, NeoForge 1.21.1 variant. The mod never bundles it.
+    compileOnly('maven.modrinth:geckolib:k7D9pAsm') { transitive = false }
+    if (providers.gradleProperty('withGeckoLib').isPresent()) {
+        runtimeOnly('maven.modrinth:geckolib:k7D9pAsm') { transitive = false }
+    }
+}
+
+neoForge {
+    version = '21.1.267'
+
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        chunkobservatory {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+sourceSets.create('trackerTest') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
+}
+
+tasks.register('trackerTest', JavaExec) {
+    dependsOn tasks.named('trackerTestClasses')
+    classpath = sourceSets.trackerTest.runtimeClasspath
+    mainClass = 'dev.chunkobservatory.TrackerTest'
+    workingDir layout.buildDirectory
+}
+
+tasks.named('check') {
+    dependsOn trackerTest
+}

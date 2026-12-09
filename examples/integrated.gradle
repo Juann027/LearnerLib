@@ -1,0 +1,13 @@
+// Reuse the smoke fixture on the integrated server. Open a disposable flat save from the client.
+allprojects {
+    afterEvaluate {
+        neoForge.runs.create('client') {
+            client()
+            def world = providers.gradleProperty('exampleWorld').getOrNull()
+            if (world != null) {
+                programArgument '--quickPlaySingleplayer'
+                programArgument world
+            }
+        }
+    }
+}

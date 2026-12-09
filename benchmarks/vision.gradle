@@ -1,0 +1,14 @@
+// Run with a disposable flat world.
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/vision/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}
+allprojects {
+    afterEvaluate {
+        neoForge.runs.server.programArguments.addAll('--world', 'vision-load-215')
+    }
+}

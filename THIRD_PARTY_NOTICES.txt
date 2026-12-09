@@ -1,0 +1,5 @@
+O projeto base Chunk Observatory 1.0.0 foi fornecido pelo solicitante.
+Nenhum código ou asset dos projetos auditados foi incluído no mod.
+O Gradle Wrapper do projeto original é preservado para compilação.
+Minecraft, NeoForge e ferramentas de build são dependências externas ao JAR.
+GeckoLib 4.9.6 é uma integração opcional sob MIT e não é incluído no JAR.

@@ -1,0 +1,519 @@
+package dev.chunkobservatory;
+
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.Objects;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+
+import dev.chunkobservatory.api.Cognition;
+import dev.chunkobservatory.api.Environment;
+import dev.chunkobservatory.api.Evidence;
+import dev.chunkobservatory.api.Movement;
+import dev.chunkobservatory.api.Observatory;
+import dev.chunkobservatory.api.RouteSearch;
+import dev.chunkobservatory.api.SpatialProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+
+final class ObservatoryRuntime implements Observatory, AutoCloseable {
+    private static final int SIGNAL_CAPACITY = 256;
+    private static final int GROUP_CAPACITY = 256;
+    private static final int MAX_AGENTS = 4096;
+    private final MinecraftServer server;
+    private final ActivityTracker tracker;
+    private final BiConsumer<String, Throwable> error;
+    final RecentActivity recent = new RecentActivity();
+    private final IdentityHashMap<Mob, Managed> agents = new IdentityHashMap<>();
+    // Stable insertion order coalesces repeated requests and bounds the queue by attached agents.
+    private final LinkedHashSet<Managed> wakes = new LinkedHashSet<>();
+    private boolean serveWake = true;
+    private final TreeSet<Managed> due = new TreeSet<>(
+            java.util.Comparator.comparingLong((Managed agent) -> agent.due).thenComparingLong(agent -> agent.order));
+    private final Map<ServerLevel, SignalRing> signals = new IdentityHashMap<>();
+    private final Map<Group, Evidence.Observation> groups = new HashMap<>();
+    private final ThreadPoolExecutor paths = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(16), task -> new Thread(task, "chunk-observatory-path"));
+    private Limits limits = new Limits(2_000_000, 256);
+    long tick;
+    private long order;
+    private int callbacks;
+    private long nanos;
+    private long deferred;
+    private boolean backlogged;
+    private long rejected;
+    private boolean closed;
+
+    private record Group(ServerLevel level, ResourceLocation id) {}
+    private record Signal(UUID subject, Vec3 position, Evidence.Sense sense, int radius, long tick) {}
+
+    private static final class SignalRing {
+        final Signal[] events = new Signal[SIGNAL_CAPACITY];
+        long next;
+
+        void add(Signal event) {
+            events[(int) (next++ % SIGNAL_CAPACITY)] = event;
+        }
+    }
+
+    ObservatoryRuntime(MinecraftServer server, ActivityTracker tracker, BiConsumer<String, Throwable> error) {
+        this.server = server;
+        this.tracker = tracker;
+        this.error = error;
+    }
+
+    @Override public Agent attach(Mob mob, ResourceLocation id, Settings settings, Cognition.Action<Agent> program) {
+        checkThread();
+        if (!(mob.level() instanceof ServerLevel level) || level.getServer() != server || mob.isRemoved()) {
+            throw new IllegalArgumentException("Mob does not belong to this server");
+        }
+        if (agents.containsKey(mob) || agents.size() >= MAX_AGENTS) {
+            throw new IllegalStateException("Agent already attached or capacity reached");
+        }
+        var agent = new Managed(mob, level, Objects.requireNonNull(id), Objects.requireNonNull(settings),
+                Objects.requireNonNull(program));
+        agents.put(mob, agent);
+        agent.nextDecision = tick + 1 + Math.floorMod(mob.getUUID().hashCode(), settings.nearInterval());
+        schedule(agent, agent.nextDecision);
+        return agent;
+    }
+
+    @Override public Agent agent(Mob mob) {
+        checkThread();
+        return agents.get(mob);
+    }
+
+    void detach(Mob mob) {
+        var agent = agents.remove(mob);
+        if (agent == null) {
+            return;
+        }
+        due.remove(agent);
+        wakes.remove(agent);
+        try {
+            agent.program.stop(agent);
+        } catch (RuntimeException failure) {
+            error.accept("Error detaching Observatory agent " + agent.id, failure);
+        } finally {
+            agent.movement.stop();
+        }
+    }
+
+    void unload(ServerLevel level) {
+        signals.remove(level);
+        groups.keySet().removeIf(key -> key.level() == level);
+    }
+
+    @Override public SpatialProfile recent(UUID player) {
+        checkThread();
+        return recent.snapshot(player, server.overworld().getGameTime());
+    }
+
+    @Override public CompletionStage<Activity> activity(ServerLevel level, ChunkPos chunk, UUID player) {
+        checkThread();
+        checkLevel(level);
+        var future = tracker.query(new RegionStore.Chunk(level.dimension().location().toString(), chunk.toLong()), player);
+        if (future == null) {
+            return CompletableFuture.failedFuture(new RejectedExecutionException("Activity reader is busy"));
+        }
+        return future.thenApply(data -> new Activity(data.ticks(), data.placed(), data.broken())).minimalCompletionStage();
+    }
+
+    @Override public CompletableFuture<Route> path(RouteSearch.Grid grid, RouteSearch.Mode mode, BlockPos start,
+                                                   BlockPos goal, int limit) {
+        checkThread();
+        var search = new RouteSearch(mode, start, goal, Objects.requireNonNull(grid)::cost, limit);
+        var task = new PathTask(search);
+        try {
+            paths.execute(task);
+        } catch (RejectedExecutionException full) {
+            rejected++;
+            task.result.completeExceptionally(full);
+        }
+        return task.result;
+    }
+
+    private static final class PathTask implements Runnable {
+        final RouteSearch search;
+        final CompletableFuture<Route> result = new CompletableFuture<>();
+
+        PathTask(RouteSearch search) {
+            this.search = search;
+        }
+
+        @Override public void run() {
+            try {
+                while (!result.isDone() && !Thread.currentThread().isInterrupted()) {
+                    var status = search.advance(32);
+                    if (status != RouteSearch.Status.SEARCHING) {
+                        result.complete(new Route(status, search.path()));
+                    }
+                }
+            } catch (RuntimeException failure) {
+                result.completeExceptionally(failure);
+            } finally {
+                result.cancel(false);
+            }
+        }
+    }
+
+    @Override public void signal(ServerLevel level, UUID subject, Vec3 position, Evidence.Sense sense, int radius) {
+        checkThread();
+        checkLevel(level);
+        Objects.requireNonNull(subject);
+        if (radius < 1 || radius > 48 || !Double.isFinite(position.lengthSqr())
+                || (sense != Evidence.Sense.HEARING && sense != Evidence.Sense.VIBRATION && sense != Evidence.Sense.TRAIL)) {
+            throw new IllegalArgumentException("Invalid sensory signal");
+        }
+        if (!agents.isEmpty()) {
+            signals.computeIfAbsent(level, ignored -> new SignalRing())
+                    .add(new Signal(subject, position, sense, radius, level.getGameTime()));
+        }
+    }
+
+    @Override public Limits limits() {
+        checkThread();
+        return limits;
+    }
+
+    @Override public void limits(Limits limits) {
+        checkThread();
+        this.limits = Objects.requireNonNull(limits);
+    }
+
+    @Override public Stats stats() {
+        checkThread();
+        return new Stats(agents.size(), callbacks, nanos, deferred, paths.getQueue().size(), rejected);
+    }
+
+    boolean hasAgents() {
+        return !agents.isEmpty();
+    }
+
+    void runTick() {
+        callbacks = 0;
+        if (due.isEmpty() || due.first().due > tick) {
+            nanos = 0;
+            backlogged = false;
+            return;
+        }
+        long start = System.nanoTime();
+        while (!due.isEmpty() && due.first().due <= tick && callbacks < limits.maxCallbacks()
+                && System.nanoTime() - start < limits.budgetNanos()) {
+            Managed agent;
+            if (serveWake && !wakes.isEmpty() && wakes.getFirst().wakeTick <= tick) {
+                var oldest = due.first();
+                agent = oldest.nextDecision <= tick && wakes.contains(oldest) ? oldest : wakes.getFirst();
+                wakes.remove(agent);
+                due.remove(agent);
+                serveWake = false;
+            } else {
+                agent = due.pollFirst();
+                if (agent.nextDecision <= tick) {
+                    wakes.remove(agent);
+                }
+                serveWake = true;
+            }
+            callbacks++;
+            if (!agent.mob.isAlive() || agent.level != agent.mob.level()) {
+                detach(agent.mob);
+                continue;
+            }
+            try {
+                if (tick >= agent.nextDecision) {
+                    agent.nextDecision = Long.MAX_VALUE;
+                    agent.near = agent.update();
+                    long interval = agent.near ? agent.settings.nearInterval() : agent.settings.farInterval();
+                    agent.nextDecision = Math.min(agent.nextDecision, tick + interval);
+                }
+                if (agents.get(agent.mob) == agent) {
+                    var state = agent.movement.advance(agent.level, !backlogged ? 12 : 4);
+                    boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
+                    long nextMovement = tick + (backlogged ? 2 : 1);
+                    schedule(agent, active ? Math.min(agent.nextDecision, nextMovement) : agent.nextDecision);
+                }
+            } catch (RuntimeException failure) {
+                error.accept("Error ticking Observatory agent " + agent.id, failure);
+                detach(agent.mob);
+            }
+        }
+        nanos = System.nanoTime() - start;
+        backlogged = !due.isEmpty() && due.first().due <= tick;
+        if (backlogged) {
+            deferred++;
+        }
+    }
+
+    private void schedule(Managed agent, long time) {
+        due.remove(agent);
+        agent.due = time;
+        agent.order = order++;
+        due.add(agent);
+    }
+
+    private void checkLevel(ServerLevel level) {
+        if (level.getServer() != server) {
+            throw new IllegalArgumentException("Level does not belong to this server");
+        }
+    }
+
+    private void checkThread() {
+        if (closed || !server.isSameThread()) {
+            throw new IllegalStateException("Observatory requires the active server thread");
+        }
+    }
+
+    @Override public void close() {
+        for (var mob : agents.keySet().toArray(Mob[]::new)) {
+            detach(mob);
+        }
+        signals.clear();
+        groups.clear();
+        for (var pending : paths.shutdownNow()) {
+            ((PathTask) pending).result.cancel(false);
+        }
+        closed = true;
+    }
+
+    private final class Managed implements Agent {
+        final Mob mob;
+        final ServerLevel level;
+        final ResourceLocation id;
+        final Settings settings;
+        final Cognition.Action<Agent> program;
+        final Cognition.Blackboard board = new Cognition.Blackboard();
+        final Movement.Driver movement;
+        final Evidence evidence;
+        UUID seen;
+        long cursor;
+        long due;
+        long order;
+        long localTick;
+        long nextDecision;
+        long wakeTick;
+        boolean near;
+        int visionCursor;
+        Class<? extends LivingEntity> visionType;
+        Predicate<LivingEntity> visionFilter;
+
+        @Override public void visionTargets(Class<? extends LivingEntity> type, Predicate<LivingEntity> filter) {
+            checkThread();
+            Objects.requireNonNull(type);
+            visionFilter = Objects.requireNonNull(filter);
+            visionType = type;
+            visionCursor = 0;
+        }
+
+        Managed(Mob mob, ServerLevel level, ResourceLocation id, Settings settings, Cognition.Action<Agent> program) {
+            this.mob = mob;
+            this.level = level;
+            this.id = id;
+            this.settings = settings;
+            this.program = program;
+            movement = new Movement.Driver(mob);
+            localTick = level.getGameTime();
+            evidence = settings.persistent()
+                    ? mob.getData(ObservatoryData.MEMORY).acquire(id, localTick) : new Evidence();
+            var ring = signals.get(level);
+            cursor = ring == null ? 0 : ring.next;
+        }
+
+        boolean update() {
+            localTick = level.getGameTime();
+            board.expire(localTick);
+            evidence.expire(localTick);
+            seen = null;
+            boolean near = settings.vision() ? scanVision()
+                    : level.hasNearbyAlivePlayer(mob.getX(), mob.getY(), mob.getZ(), settings.range());
+            if (settings.signals()) {
+                scanSignals();
+            }
+            var result = program.tick(this);
+            if (agents.get(mob) == this) {
+                if (result != Cognition.Status.RUNNING) {
+                    program.stop(this);
+                }
+            }
+            return near;
+        }
+
+        private boolean scanVision() {
+            int range = settings.range();
+            LivingEntity best = null;
+            double nearest = range * (double) range;
+            Vec3 eye = mob.getEyePosition();
+            Vec3 view = mob.getLookAngle();
+            boolean near = false;
+            List<? extends LivingEntity> candidates;
+            if (visionType != null) {
+                candidates = level.getEntitiesOfClass(visionType, mob.getBoundingBox().inflate(range));
+            } else if (level.players().size() <= 16) {
+                candidates = level.players();
+            } else {
+                candidates = level.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(range));
+            }
+            int count = candidates.size();
+            int start = count == 0 ? 0 : Math.floorMod(visionCursor, count);
+            LivingEntity first = null;
+            LivingEntity second = null;
+            int inspected = visionType == null ? count : Math.min(16, count);
+            for (int offset = 0; offset < inspected; offset++) {
+                var target = candidates.get((start + offset) % count);
+                if (target == mob || !target.isAlive() || target.isSpectator() || target instanceof FakePlayer) {
+                    continue;
+                }
+                double x = target.getX() - eye.x;
+                double y = target.getEyeY() - eye.y;
+                double z = target.getZ() - eye.z;
+                double distance = x * x + y * y + z * z;
+                if (distance > range * (double) range) {
+                    continue;
+                }
+                if (visionType != null && !visionFilter.test(target)) {
+                    continue;
+                }
+                near = true;
+                if (target.isInvisible()
+                        || x * view.x + y * view.y + z * view.z < -0.17 * Math.sqrt(distance)
+                        || !level.hasChunkAt(target.blockPosition())) {
+                    continue;
+                }
+                double effective = Math.min(range, 8 + level.getMaxLocalRawBrightness(target.blockPosition()) * 2);
+                if (distance <= effective * effective) {
+                    if (first == null) {
+                        first = target;
+                        visionCursor = (start + offset + 1) % count;
+                    } else if (second == null) {
+                        second = target;
+                    }
+                    if (distance <= nearest) {
+                        nearest = distance;
+                        best = target;
+                    }
+                }
+            }
+            if (visionType != null && first == null && count > 0) {
+                visionCursor = (start + inspected) % count;
+            }
+            if (best != null && !observeVisible(best, range)) {
+                var alternate = first == best ? second : first;
+                if (alternate != null) {
+                    observeVisible(alternate, range);
+                }
+            }
+            return near;
+        }
+
+        private boolean observeVisible(LivingEntity target, int range) {
+            var visible = Environment.visibility(level, mob, target.getEyePosition(), range);
+            if (visible != Environment.Visibility.DIRECT && visible != Environment.Visibility.PERIPHERAL) {
+                return false;
+            }
+            seen = target.getUUID();
+            evidence.remember(new Evidence.Observation(seen, Evidence.Sense.VISION, target.position(),
+                    target.getDeltaMovement(), localTick, 600, visible == Environment.Visibility.DIRECT ? 1 : 0.6));
+            return true;
+        }
+
+        private void scanSignals() {
+            var ring = signals.get(level);
+            if (ring == null) {
+                return;
+            }
+            cursor = Math.max(cursor, ring.next - 24);
+            int rays = 2;
+            while (cursor < ring.next) {
+                var signal = ring.events[(int) (cursor++ % SIGNAL_CAPACITY)];
+                long age = localTick - signal.tick();
+                if (age < 0 || age > 160 || signal.subject().equals(mob.getUUID())) {
+                    continue;
+                }
+                double distance = mob.position().distanceTo(signal.position());
+                int radius = Math.min(settings.range(), signal.radius());
+                if (distance >= radius) {
+                    continue;
+                }
+                double certainty = (1 - distance / radius) * 0.7;
+                if (signal.sense() != Evidence.Sense.TRAIL) {
+                    boolean clear = rays-- > 0 && Environment.visible(level, mob, signal.position().add(0, 0.2, 0));
+                    if (!clear) {
+                        certainty *= signal.sense() == Evidence.Sense.VIBRATION ? 0.65 : 0.35;
+                    }
+                }
+                evidence.remember(new Evidence.Observation(signal.subject(), signal.sense(), signal.position(),
+                        Vec3.ZERO, signal.tick(), signal.sense() == Evidence.Sense.TRAIL ? 600 : 200, certainty));
+            }
+        }
+
+        @Override public Mob mob() { return mob; }
+        @Override public ServerLevel level() { return level; }
+        @Override public long now() { return localTick; }
+        @Override public Cognition.Blackboard blackboard() { return board; }
+        @Override public Evidence evidence() { return evidence; }
+        @Override public Movement.Driver movement() { return movement; }
+        @Override public boolean observed(UUID subject) { return subject.equals(seen); }
+        @Override public double healthFraction() { return mob.getHealth() / Math.max(1.0, mob.getMaxHealth()); }
+        @Override public int light() { return level.getMaxLocalRawBrightness(mob.blockPosition()); }
+
+        @Override public void wake() {
+            checkThread();
+            if (agents.get(mob) == this) {
+                if (wakes.add(this)) {
+                    wakeTick = tick + 1;
+                }
+                nextDecision = Math.min(nextDecision, tick + 1);
+                if (due > tick + 1) {
+                    schedule(this, tick + 1);
+                }
+            }
+        }
+
+        @Override public void detach() {
+            checkThread();
+            if (agents.get(mob) == this) {
+                ObservatoryRuntime.this.detach(mob);
+            }
+        }
+
+        @Override public void publish(ResourceLocation group, Evidence.Observation observation) {
+            checkThread();
+            Objects.requireNonNull(group);
+            Objects.requireNonNull(observation);
+            if (groups.size() >= GROUP_CAPACITY) {
+                groups.entrySet().removeIf(entry ->
+                        entry.getValue().confidence(entry.getKey().level().getGameTime()) <= 0);
+            }
+            var key = new Group(level, group);
+            var previous = groups.get(key);
+            if ((previous == null && groups.size() < GROUP_CAPACITY)
+                    || (previous != null && previous.tick() <= observation.tick())) {
+                groups.put(key, observation);
+            }
+        }
+
+        @Override public Evidence.Observation shared(ResourceLocation group) {
+            checkThread();
+            var body = groups.get(new Group(level, group));
+            return body != null && body.confidence(localTick) > 0 ? body : null;
+        }
+    }
+}

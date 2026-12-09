@@ -1,0 +1,20 @@
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/companion/java'))
+        repositories {
+            exclusiveContent {
+                forRepository { maven { url = uri('https://cursemaven.com') } }
+                filter { includeModule('curse.maven', 'azurecortex-1665914') }
+            }
+            exclusiveContent {
+                forRepository { maven { url = uri('https://api.modrinth.com/maven') } }
+                filter { includeModule('maven.modrinth', 'smartbrainlib') }
+            }
+        }
+        dependencies {
+            implementation('curse.maven:azurecortex-1665914:9261821') { transitive = false }
+            implementation('maven.modrinth:smartbrainlib:O5EpeqI3') { transitive = false }
+        }
+        tasks.named('jar').configure { exclude 'dev/chunkobservatory/benchmark/**' }
+    }
+}

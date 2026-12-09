@@ -1,0 +1,18 @@
+// Execute in a disposable flat development world.
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/navigation/java'))
+        repositories {
+            exclusiveContent {
+                forRepository { maven { url = uri('https://cursemaven.com') } }
+                filter { includeModule('curse.maven', 'azurecortex-1665914') }
+            }
+        }
+        dependencies {
+            implementation('curse.maven:azurecortex-1665914:9261821') { transitive = false }
+        }
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}
