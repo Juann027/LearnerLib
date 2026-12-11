@@ -1,0 +1,11 @@
+OBS_VALIDATION check,pass,detail
+OBS_VALIDATION thread_ownership,true,refused 5/5 foreign-thread calls
+OBS_VALIDATION queue_saturation,true,submitted 64 rejected 47 completed 17 max queue 16 drained true after 7 ticks
+OBS_VALIDATION fairness_overload,true,starved 0 min decisions 7 engaged mean 30.3 idle mean 7.4 degraded seen true degraded ticks 422 recovered 42 ticks after load removal max lateness 58 late serves 4444 decisions 5105 hist [661; 18; 46; 96; 2757; 1054; 473; 0]
+OBS_VALIDATION entity_removal,true,agent detached true program stopped true squad members 0
+OBS_VALIDATION chunk_isolation,true,state BLOCKED failure UNLOADED goal chunk loaded false loaded chunks 1690 -> 1690 moved 0.00
+OBS_VALIDATION route_cancellation,true,state IDLE progress before stop 1.48 drift after stop 0.000
+OBS_VALIDATION persistence_roundtrip,true,2.1.7 fields true new lists true OK safe 11; -60; 11 last 17; -60; 9 flank bias -0.750 estimate INFERRED
+OBS_VALIDATION legacy_2_1_7_format,true,legacy observation restored true places 0 rewritten tag keeps 2.1.7 layout true keys [observations; program; dimension]
+OBS_VALIDATION restart_save,true,persistent agent 8719b9ae-c48e-4dee-a622-0be6375e3fd1 left in world for the restart phase
+OBS_VALIDATION_SUMMARY passed=9,failed=0

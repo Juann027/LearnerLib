@@ -1,0 +1,38 @@
+OBS_DEMO scenario,milestone,reached,tick,detail
+OBS_DEMO companion,followed,true,187,distance 5.0
+OBS_DEMO companion,complex_terrain,true,63,climbed step platform y 0.92
+OBS_DEMO companion,lost_contact,true,405,unseen 20 ticks knowledge PREDICTED
+OBS_DEMO companion,investigated_last_known,true,405,phase APPROACH origin 21; -61; 10
+OBS_DEMO companion,danger_remembered,true,552,danger memory at 19; -60; 13
+OBS_DEMO companion,danger_avoided,true,757,no contact with the campfires
+OBS_DEMO companion,resumed_objective,true,757,following after danger; interruptions 0
+OBS_DEMO companion,reacquired,true,550,distance 20.1 after investigation visited 4 points
+OBS_DEMO_RESULT companion,8/8,ticks=757,hazard contacts 0 interruptions 0 searches 17 repairs 0 memory 8
+OBS_DEMO investigator,perceived,true,22,knowledge INFERRED confidence 0.217
+OBS_DEMO investigator,moved_to_source,true,156,at the vibration
+OBS_DEMO investigator,searched_area,true,216,visited 2 search points
+OBS_DEMO investigator,confidence_updated,true,219,confidence 0.004 -> 0.375 restarts 1
+OBS_DEMO investigator,abandoned,true,486,visited 6 skipped 0 confidence 0.000
+OBS_DEMO investigator,no_omniscience,true,20,no estimate of the source before its first sound
+OBS_DEMO_RESULT investigator,6/6,ticks=486,phase ABANDONED restarts 1 knowledge INFERRED searched memories 8
+OBS_DEMO territorial,permitted_context,true,1,den provided by the consumer at -8; -60; -2
+OBS_DEMO territorial,patrolled,true,652,visited 3 waypoints
+OBS_DEMO territorial,invalid_route_remembered,true,268,failure memory at the sealed waypoint
+OBS_DEMO territorial,invalid_route_skipped,true,1372,no new navigation failures over a full lap (total 1)
+OBS_DEMO territorial,reacted_to_activity,true,1396,investigating the broken block (APPROACH)
+OBS_DEMO territorial,returned_to_safe,true,1667,back at the den after 295 ticks
+OBS_DEMO_RESULT territorial,6/6,ticks=1667,laps 3 failures 1 returning true
+OBS_DEMO tactical,pursued,true,1,charge requested a route (searches 1 state PLANNING)
+OBS_DEMO tactical,repositioned_around_obstacle,true,666,passed the obstacle wall at z -3.2
+OBS_DEMO tactical,repeated_failures,true,271,2 failed charges; charge bias -0.50
+OBS_DEMO tactical,strategy_changed,true,513,hold chosen after 4 failed charges (charge score 0.67 vs hold 0.70)
+OBS_DEMO tactical,kept_distance,true,675,distance 7.86
+OBS_DEMO tactical,retreated,true,708,distance 12.09 at health 30%
+OBS_DEMO tactical,resumed_combat,true,753,back in band at 7.90 after healing
+OBS_DEMO_RESULT tactical,7/7,ticks=753,charges 1 charge failures 4 holds 2 choice hold charge Snapshot[key=charge; good=0.0; bad=3.841731678786851; bias=-0.6576357645349198] hold Snapshot[key=hold; good=1.992519028357395; bad=0.0; bias=0.49906312636339734]
+OBS_DEMO group,event_perceived,true,1,lookout saw the target at tick 0
+OBS_DEMO group,evidence_shared,true,3,3 members informed by the squad; first own sighting [0; -1; -1; -1]
+OBS_DEMO group,roles_assigned,true,3,2 flankers 1 investigator
+OBS_DEMO group,positions_not_duplicated,true,301,flankers on opposite sides 10.1 blocks apart; conflicts 1
+OBS_DEMO group,bounded_communication,true,301,shared 440 delivered 568 reservations 2 (bound 26704)
+OBS_DEMO_RESULT group,5/5,ticks=301,roles [; flanker; flanker; investigator] traffic Traffic[shared=440; delivered=568; reservations=2; conflicts=1; routesShared=0; routesReused=0]
