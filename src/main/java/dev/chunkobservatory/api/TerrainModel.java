@@ -57,6 +57,13 @@ final class TerrainModel {
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private final Box box = new Box();
     private boolean caching = true;
+    // Per-revalidation memo (since 2.2.0): while the node cache is off, a route step evaluates the
+    // same few cells several times (waypoint floor, usability, edge, segment). A tiny array memo,
+    // reset at every revalidation, removes the repeats without keeping world data across ticks.
+    private static final int MEMO = 8;
+    private final long[] memoKeys = new long[MEMO];
+    private final int[] memoValues = new int[MEMO];
+    private int memoSize = -1;
     private int lastCost;
     long queries;
 
@@ -77,6 +84,43 @@ final class TerrainModel {
 
     void caching(boolean enabled) {
         caching = enabled;
+        memoSize = -1;
+    }
+
+    /** Disables the node cache and starts an empty memo that lives until the next call to this or {@link #caching}. */
+    void revalidating() {
+        caching = false;
+        memoSize = 0;
+    }
+
+    /** Ends the revalidation memo; the node-cache setting is unchanged. */
+    void endRevalidation() {
+        memoSize = -1;
+    }
+
+    private int lookup(long key, int x, int y, int z) {
+        if (caching) {
+            int known = nodes.get(key);
+            if (known == UNKNOWN) {
+                known = evaluate(x, y, z);
+                nodes.put(key, known);
+            }
+            return known;
+        }
+        if (memoSize < 0) {
+            return evaluate(x, y, z);
+        }
+        int filled = Math.min(memoSize, MEMO);
+        for (int i = 0; i < filled; i++) {
+            if (memoKeys[i] == key) {
+                return memoValues[i];
+            }
+        }
+        int result = evaluate(x, y, z);
+        int slot = memoSize++ % MEMO;
+        memoKeys[slot] = key;
+        memoValues[slot] = result;
+        return result;
     }
 
     void clear() {
@@ -92,30 +136,13 @@ final class TerrainModel {
      * surface inside the cell; flying and swimming nodes require the body volume to be open.
      */
     int cost(int x, int y, int z) {
-        long key = BlockPos.asLong(x, y, z);
-        if (caching) {
-            int known = nodes.get(key);
-            if (known != UNKNOWN) {
-                return known == BLOCKED ? 0 : (known - 2) & 0xFF;
-            }
-        }
-        int result = evaluate(x, y, z);
-        if (caching) {
-            nodes.put(key, result);
-        }
+        int result = lookup(BlockPos.asLong(x, y, z), x, y, z);
         return result == BLOCKED ? 0 : (result - 2) & 0xFF;
     }
 
     /** Absolute height of the feet at a usable node, or NaN. Ground nodes include partial floors. */
     double floor(int x, int y, int z) {
-        long key = BlockPos.asLong(x, y, z);
-        int known = caching ? nodes.get(key) : UNKNOWN;
-        if (known == UNKNOWN) {
-            known = evaluate(x, y, z);
-            if (caching) {
-                nodes.put(key, known);
-            }
-        }
+        int known = lookup(BlockPos.asLong(x, y, z), x, y, z);
         if (known == BLOCKED) {
             return Double.NaN;
         }

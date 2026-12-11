@@ -177,6 +177,9 @@ public final class Movement {
                 if (volume != null) {
                     volume.reset();
                 }
+                if (model != null) {
+                    model.endRevalidation();
+                }
             }
         }
 
@@ -471,8 +474,9 @@ public final class Movement {
         }
 
         private void follow(ServerLevel level) {
-            // Revalidation reads the current world; planning caches are not reused here.
-            model.caching(false);
+            // Revalidation reads the current world; planning caches are not reused here. Repeated
+            // queries within this one step share a small memo that is discarded with the step.
+            model.revalidating();
             doorRefused = false;
             BlockPos next = path.get(index);
             Vec3 target = waypoint(next);
