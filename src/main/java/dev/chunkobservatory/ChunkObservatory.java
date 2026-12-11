@@ -1,5 +1,7 @@
 package dev.chunkobservatory;
 
+import com.mojang.brigadier.arguments.BoolArgumentType;
+
 import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
 import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
 import static net.minecraft.commands.Commands.argument;
@@ -252,7 +254,14 @@ public final class ChunkObservatory {
                                     getInteger(ctx, "micros") * 1000L, getInteger(ctx, "callbacks")));
                             ctx.getSource().sendSuccess(() -> Component.literal("Orçamento de IA atualizado."), false);
                             return 1;
-                        })))));
+                        }))))
+                .then(literal("degradation").then(argument("enabled", BoolArgumentType.bool()).executes(ctx -> {
+                    boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
+                    api(ctx.getSource().getServer()).degradation(enabled);
+                    ctx.getSource().sendSuccess(() -> Component.literal(enabled
+                            ? "Degradação sob sobrecarga ativada." : "Degradação sob sobrecarga desativada."), false);
+                    return 1;
+                }))));
         var currentPlayer = argument("uuid", UuidArgument.uuid())
                 .executes(ctx -> query(ctx.getSource(), sourceChunk(ctx.getSource()), UuidArgument.getUuid(ctx, "uuid")));
         var playerAtCoordinates = argument("uuid", UuidArgument.uuid())

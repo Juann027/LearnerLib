@@ -83,6 +83,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private long degradedTicks;
     private final long[] lateness = new long[8];
     private boolean degraded;
+    private boolean degradation;
     private int backlogStreak;
     private int cleanStreak;
     private int engaged;
@@ -360,7 +361,25 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
      * been clean for {@link #RECOVER_AFTER} ticks. Near, engaged and moving agents are unaffected and
      * the due queue stays ordered by due tick, so every agent is still served (no starvation).
      */
+    @Override public boolean degradation() {
+        checkThread();
+        return degradation;
+    }
+
+    @Override public void degradation(boolean enabled) {
+        checkThread();
+        degradation = enabled;
+        if (!enabled) {
+            degraded = false;
+            backlogStreak = 0;
+            cleanStreak = 0;
+        }
+    }
+
     private void pressure(boolean late) {
+        if (!degradation) {
+            return;
+        }
         if (late) {
             cleanStreak = 0;
             if (++backlogStreak >= DEGRADE_AFTER) {

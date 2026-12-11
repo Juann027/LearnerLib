@@ -86,7 +86,7 @@ A escada em si não é um nó: o nó é a célula acima dela, com piso na altura
 
 - A fila de agentes continua ordenada pelo instante devido (TreeSet), atendida em ordem e intercalada com despertares urgentes. Como um agente atrasado fica no início da fila, a ordem por instante devido garante que ninguém passe fome.
 - **Engajamento:** `engage(ticks)` força o intervalo próximo e isenta o agente da degradação.
-- **Degradação:** depois de 20 ticks seguidos em que o orçamento terminou com agentes atrasados, os agentes distantes e não engajados passam a reagendar com o dobro do intervalo distante. A degradação termina após 40 ticks sem atraso. Agentes próximos e engajados não são afetados.
+- **Degradação (opcional, desligada por padrão):** com `Observatory.degradation(true)` ou `/chunkobservatory degradation true`, depois de 20 ticks seguidos em que o orçamento terminou com agentes atrasados, os agentes distantes e não engajados passam a reagendar com o dobro do intervalo distante. A degradação termina após 40 ticks sem atraso. Agentes próximos e engajados não são afetados.
 - `metrics()` mede decisões concluídas separadamente de callbacks agendados e registra o histograma de atraso (8 faixas) e os ticks degradados.
 
 ## Decisões e alternativas descartadas
@@ -94,4 +94,4 @@ A escada em si não é um nó: o nó é a célula acima dela, com piso na altura
 - **A\* incremental no tick em vez de worker:** mantido da 2.1.x. O driver lê o mundo vivo durante a busca e por isso não pode rodar fora da thread do servidor. O worker `Observatory.path` continua disponível para grades imutáveis.
 - **Sem modelo de escalada:** aranhas usam a pegada larga (1,4) e não escalam paredes no driver. Adicionar escalada exige outro modo de movimento e ficou para depois.
 - **Sem campo global de influência por agente:** a memória é esparsa e o campo de atividade é por dimensão, compartilhado e não exposto aos agentes.
-- **Degradação só por distância e engajamento:** não reduz a frequência de agentes próximos, para não melhorar números de benchmark à custa da qualidade de comportamento.
+- **Degradação só por distância e engajamento, e opcional:** não reduz a frequência de agentes próximos. No ensaio de perseguição com 1.000 agentes ela dobrou o intervalo entre decisões de agentes distantes (p99 de 29 para 51 ticks) sem reduzir o MSPT, porque o orçamento já limita o custo. Por isso vem desligada e preserva o agendamento da 2.1.7.

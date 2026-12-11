@@ -30,7 +30,7 @@ Lista do que a biblioteca não faz, do que não foi verificado e de onde a docum
 ## Agendamento e desempenho
 
 - O orçamento é cooperativo: um callback lento não é interrompido. O tempo de IA pode exceder o orçamento pelo custo do callback em andamento.
-- A degradação só alonga o intervalo de agentes distantes e não engajados. Uma população grande de agentes próximos ou engajados pode ainda saturar o orçamento, e o atraso aparece no histograma de `metrics()`.
+- A degradação é opcional e só alonga o intervalo de agentes distantes e não engajados. Uma população grande de agentes próximos ou engajados pode ainda saturar o orçamento, e o atraso aparece no histograma de `metrics()`.
 - Os números de MSPT medidos neste contêiner (4 vCPU compartilhadas) têm ruído considerável. Ver o relatório de validação para repetições e dispersão.
 
 ## Validação

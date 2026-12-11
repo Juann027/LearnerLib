@@ -8,6 +8,20 @@ A mesma API atende animais que procuram abrigo, companheiros que acompanham o jo
 
 A versão 2.1.7 acrescenta rotas por escadas retas secas para mobs de até 0,98 bloco de largura. [Resultados de navegação](docs/ESCADAS_2_1_7.md).
 
+### 2.2.0-dev (candidato de desenvolvimento, não publicado)
+
+O ramo `phase/2.2.0-adaptive-intelligence` traz recursos opcionais e compatíveis com a 2.1.7:
+
+- Navegação pela geometria de colisão: escadas em qualquer orientação e em canto, lajes, neve, tapetes, alçapões, portas e portões abertos, quedas seguras, corpos largos e portas com permissão.
+- Perfis de navegação por entidade.
+- Memória espacial esparsa e aprendizado limitado e explicável por resultados.
+- Estimativas que separam observação, previsão e inferência.
+- Primitivas táticas reutilizáveis e grupos limitados.
+- Interpretações espaciais da telemetria.
+- Degradação opcional do agendador sob sobrecarga.
+
+Veja o [changelog](CHANGELOG.md), a [API](docs/API.md#learnerlib-220-candidato-de-desenvolvimento), a [arquitetura](docs/LEARNERLIB_2_2_0_ARCHITECTURE.md), a [validação](docs/LEARNERLIB_2_2_0_VALIDATION.md) e as [limitações](docs/LIMITATIONS.md). O JAR desse ramo é `learnerlib-2.2.0-dev.jar`. A última versão publicada continua sendo a 2.1.7.
+
 ## Instalação e uso
 
 Baixe `learnerlib-2.1.7.jar` nas [releases do GitHub](https://github.com/Juann027/LearnerLib/releases) e coloque-o na pasta `mods`. Para atualizar uma instalação do Chunk Observatory, substitua o JAR anterior antes de iniciar o jogo. Os comandos exigem nível de permissão 2.
@@ -17,6 +31,7 @@ Baixe `learnerlib-2.1.7.jar` nas [releases do GitHub](https://github.com/Juann02
 | `/chunkobservatory profile <uuid>` | Perfil ativo, hipótese de residência e tamanho do território. |
 | `/chunkobservatory status` | Agentes, callbacks, duração da IA e pressão da fila. |
 | `/chunkobservatory budget <micros> <callbacks>` | Ajusta o orçamento de IA da sessão. O padrão é 2000 µs e 256 callbacks. |
+| `/chunkobservatory degradation <true\|false>` | 2.2.0-dev: liga ou desliga a degradação de agentes distantes sob sobrecarga (desligada por padrão). |
 | `/chunkactivity` | Totais no chunk da origem do comando. |
 | `/chunkactivity player <uuid>` | Atividade de um jogador, inclusive offline, no chunk atual. |
 | `/chunkactivity at <chunkX> <chunkZ>` | Totais no chunk indicado na dimensão atual. |
@@ -59,5 +74,7 @@ Análise estática do código no RAR. O impacto sobre MSPT, memória e disco dep
 ## Compilar e testar
 
 No Windows, execute `.\gradlew.bat build`. No Linux ou macOS, execute `./gradlew build`. O JAR fica em `build/libs/`.
+
+`build` também executa os testes JUnit de `src/test` (`./gradlew test` os executa isoladamente). Os ensaios de servidor dedicado (navegação, geometria, validação, demonstração, desempenho) estão descritos no [plano de ensaios](docs/BENCHMARK_PLAN.md#ensaios-da-220).
 
 `trackerTest` faz parte de `build` e verifica atribuição de presença em transições, coordenadas negativas, separação por dimensão e UUID, deltas pendentes durante a gravação, reabertura de dados, preservação de região inalterada, recuperação após restauração de região corrompida e registro das rotas do comando no barramento NeoForge.

@@ -146,6 +146,19 @@ public interface Observatory {
         throw new UnsupportedOperationException("Activity fields are not supported by this runtime");
     }
 
+    /**
+     * Whether overload degradation is enabled (since 2.2.0, off by default). When enabled, after a
+     * sustained backlog the scheduler doubles the far interval of agents that are neither near a
+     * player nor engaged, until the backlog clears. Off keeps the 2.1.7 scheduling.
+     */
+    default boolean degradation() {
+        return false;
+    }
+
+    default void degradation(boolean enabled) {
+        throw new UnsupportedOperationException("Overload degradation is not supported by this runtime");
+    }
+
     /** The squad {@code id} of {@code level}, created on first use (since 2.2.0). */
     default Squad squad(ServerLevel level, ResourceLocation id) {
         throw new UnsupportedOperationException("Squads are not supported by this runtime");

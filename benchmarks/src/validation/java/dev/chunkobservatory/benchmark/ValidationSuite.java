@@ -263,6 +263,9 @@ public final class ValidationSuite {
 
         @Override void start() {
             original = api.limits();
+            // Degradation is opt-in since 2.2.0; this check verifies it when enabled, and that it is off by default.
+            if (api.degradation()) throw new IllegalStateException("Degradation must be off by default");
+            api.degradation(true);
             api.limits(new Observatory.Limits(500_000, 64));
             decisionsBefore = api.metrics().decisions();
             for (int i = 0; i < AGENTS; i++) {
@@ -322,6 +325,7 @@ public final class ValidationSuite {
                 mob.discard();
             }
             api.limits(original);
+            api.degradation(false);
             return true;
         }
     }
