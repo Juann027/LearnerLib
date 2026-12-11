@@ -1,0 +1,2 @@
+Public API verified: 37 pre-existing public types
+Region round trip verified: old writes 2, new reads 2 and adds 3, both read 5

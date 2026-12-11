@@ -4,7 +4,7 @@ license="Unspecified"
 
 [[mods]]
 modId="chunkobservatory"
-version="2.1.7"
+version="2.2.0-dev"
 displayName="LearnerLib"
 description="Observatório de atividade, cognição, percepção e movimento para entidades."
 
