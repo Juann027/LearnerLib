@@ -1,0 +1,481 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37397 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava
+> Task :processResources UP-TO-DATE
+> Task :classes
+> Task :downloadAssets UP-TO-DATE
+> Task :writeServerLegacyClasspath UP-TO-DATE
+> Task :prepareServerRun UP-TO-DATE
+
+> Task :runServer
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37397 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+[11:59:19] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
+[11:59:19] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
+[11:59:19] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
+[11:59:19] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[11:59:19] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[11:59:19] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[11:59:19] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		LearnerLib 2.1.7 (chunkobservatory)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.267 (neoforge)
+[11:59:20] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
+[11:59:20] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[11:59:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[11:59:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[11:59:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[11:59:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[11:59:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[11:59:26] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
+[11:59:26] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[11:59:26] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
+[11:59:26] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
+[11:59:26] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from https://api.minecraftservices.com/publickeys due to api.minecraftservices.com
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:108) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:57) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo.fetch(YggdrasilServicesKeyInfo.java:114) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo$1.run(YggdrasilServicesKeyInfo.java:89) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572) ~[?:?] {}
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[?:?] {}
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+Caused by: java.net.UnknownHostException: api.minecraftservices.com
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:567) ~[?:?] {}
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:351) ~[?:?] {}
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[?:?] {}
+	at java.base/sun.security.ssl.SSLSocketImpl.connect(SSLSocketImpl.java:304) ~[?:?] {}
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:539) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:644) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.<init>(HttpsClient.java:265) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.New(HttpsClient.java:378) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.getNewHttpClient(AbstractDelegateHttpsURLConnection.java:196) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1305) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1146) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1075) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.connect(AbstractDelegateHttpsURLConnection.java:181) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1707) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1632) ~[?:?] {}
+	at java.base/java.net.HttpURLConnection.getResponseCode(HttpURLConnection.java:531) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getResponseCode(HttpsURLConnectionImpl.java:307) ~[?:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:84) ~[authlib-6.0.54.jar%2377!/:?] {}
+	... 9 more
+[11:59:27] [main/INFO] [minecraft/Main]: No existing world data, creating new world
+[11:59:27] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[11:59:27] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
+[11:59:27] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
+[11:59:28] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
+[11:59:28] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[11:59:28] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[11:59:28] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[11:59:28] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
+[11:59:28] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[11:59:28] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[11:59:28] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[11:59:28] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[11:59:28] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[11:59:28] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[11:59:28] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[11:59:28] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[11:59:29] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 183 ms
+[11:59:29] [Server thread/INFO] [minecraft/DedicatedServer]: Done (0.758s)! For help, type "help"
+[11:59:29] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
+[11:59:29] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+OBS_GEOMETRY course,body,direction,engine,expected,arrived,correct,ticks,first_moving_tick,distance,goal_error,collision_ticks,searches,repairs,failures,last_failure,adapter_ms
+OBS_GEOMETRY STAIRS,CHICKEN,north,VANILLA,true,true,true,163,1,23.462,0.523,15,-1,-1,-1,-,16.6698
+OBS_GEOMETRY STAIRS,CHICKEN,north,OBSERVATORY,true,true,true,159,2,22.359,0.523,5,4,0,0,NONE,34.5607
+OBS_GEOMETRY STAIRS,CHICKEN,east,OBSERVATORY,true,true,true,159,2,22.359,0.523,5,4,0,0,NONE,14.6635
+OBS_GEOMETRY STAIRS,CHICKEN,east,VANILLA,true,true,true,163,1,23.462,0.523,15,-1,-1,-1,-,2.7987
+OBS_GEOMETRY STAIRS,CHICKEN,south,VANILLA,true,true,true,163,1,23.462,0.523,15,-1,-1,-1,-,2.3785
+OBS_GEOMETRY STAIRS,CHICKEN,south,OBSERVATORY,true,true,true,159,2,22.359,0.523,5,4,0,0,NONE,10.2573
+OBS_GEOMETRY STAIRS,CHICKEN,west,OBSERVATORY,true,true,true,159,2,22.359,0.523,5,4,0,0,NONE,7.5615
+OBS_GEOMETRY STAIRS,CHICKEN,west,VANILLA,true,true,true,163,1,23.462,0.523,15,-1,-1,-1,-,2.0543
+OBS_GEOMETRY STAIRS,PIG,north,VANILLA,true,true,true,133,1,19.742,0.557,0,-1,-1,-1,-,1.3481
+OBS_GEOMETRY STAIRS,PIG,north,OBSERVATORY,true,true,true,134,2,19.700,0.599,0,1,0,0,NONE,5.3825
+OBS_GEOMETRY STAIRS,PIG,east,OBSERVATORY,true,true,true,134,2,19.700,0.599,0,1,0,0,NONE,4.1444
+OBS_GEOMETRY STAIRS,PIG,east,VANILLA,true,true,true,133,1,19.742,0.557,0,-1,-1,-1,-,1.2204
+OBS_GEOMETRY STAIRS,PIG,south,VANILLA,true,true,true,133,1,19.742,0.557,0,-1,-1,-1,-,1.0446
+OBS_GEOMETRY STAIRS,PIG,south,OBSERVATORY,true,true,true,134,2,19.700,0.599,0,1,0,0,NONE,3.2186
+OBS_GEOMETRY STAIRS,PIG,west,OBSERVATORY,true,true,true,134,2,19.700,0.599,0,1,0,0,NONE,4.7448
+OBS_GEOMETRY STAIRS,PIG,west,VANILLA,true,true,true,133,1,19.742,0.557,0,-1,-1,-1,-,1.0341
+OBS_GEOMETRY STAIRS,ZOMBIE,north,VANILLA,true,true,true,164,1,22.039,0.578,0,-1,-1,-1,-,0.9027
+OBS_GEOMETRY STAIRS,ZOMBIE,north,OBSERVATORY,true,true,true,169,2,22.653,0.604,0,3,0,0,NONE,5.2814
+OBS_GEOMETRY STAIRS,ZOMBIE,east,OBSERVATORY,true,true,true,169,2,22.653,0.604,0,3,0,0,NONE,4.8335
+OBS_GEOMETRY STAIRS,ZOMBIE,east,VANILLA,true,true,true,164,1,22.039,0.578,0,-1,-1,-1,-,1.1006
+OBS_GEOMETRY STAIRS,ZOMBIE,south,VANILLA,true,true,true,164,1,22.039,0.578,0,-1,-1,-1,-,0.7981
+OBS_GEOMETRY STAIRS,ZOMBIE,south,OBSERVATORY,true,true,true,169,2,22.653,0.604,0,3,0,0,NONE,4.8357
+OBS_GEOMETRY STAIRS,ZOMBIE,west,OBSERVATORY,true,true,true,169,2,22.653,0.604,0,3,0,0,NONE,5.4977
+OBS_GEOMETRY STAIRS,ZOMBIE,west,VANILLA,true,true,true,164,1,22.039,0.578,0,-1,-1,-1,-,0.9465
+OBS_GEOMETRY STAIRS,SPIDER,north,VANILLA,true,false,false,400,1,21.485,0.849,5,-1,-1,-1,-,61.1324
+OBS_GEOMETRY STAIRS,SPIDER,north,OBSERVATORY,true,true,true,103,2,20.157,0.507,0,1,0,0,NONE,3.9912
+OBS_GEOMETRY STAIRS,SPIDER,east,OBSERVATORY,true,true,true,103,2,20.159,0.555,0,1,0,0,NONE,3.2745
+OBS_GEOMETRY STAIRS,SPIDER,east,VANILLA,true,true,true,116,1,21.846,0.597,5,-1,-1,-1,-,1.0052
+OBS_GEOMETRY STAIRS,SPIDER,south,VANILLA,true,true,true,116,1,21.846,0.597,5,-1,-1,-1,-,0.5857
+OBS_GEOMETRY STAIRS,SPIDER,south,OBSERVATORY,true,true,true,103,2,20.159,0.555,0,1,0,0,NONE,3.4592
+OBS_GEOMETRY STAIRS,SPIDER,west,OBSERVATORY,true,true,true,103,2,20.157,0.507,0,1,0,0,NONE,3.1784
+OBS_GEOMETRY STAIRS,SPIDER,west,VANILLA,true,false,false,400,1,21.296,1.008,5,-1,-1,-1,-,35.3410
+OBS_GEOMETRY STAIRS,RAVAGER,north,VANILLA,true,false,false,400,1,19.180,1.082,0,-1,-1,-1,-,41.2325
+OBS_GEOMETRY STAIRS,RAVAGER,north,OBSERVATORY,true,true,true,94,2,19.674,0.529,0,1,0,0,NONE,2.3904
+OBS_GEOMETRY STAIRS,RAVAGER,east,OBSERVATORY,true,true,true,94,2,19.674,0.574,0,1,0,0,NONE,2.9153
+OBS_GEOMETRY STAIRS,RAVAGER,east,VANILLA,true,true,true,93,1,19.746,0.616,0,-1,-1,-1,-,0.7411
+OBS_GEOMETRY STAIRS,RAVAGER,south,VANILLA,true,true,true,93,1,19.746,0.616,0,-1,-1,-1,-,0.6999
+OBS_GEOMETRY STAIRS,RAVAGER,south,OBSERVATORY,true,true,true,94,2,19.674,0.574,0,1,0,0,NONE,3.1550
+OBS_GEOMETRY STAIRS,RAVAGER,west,OBSERVATORY,true,true,true,94,2,19.674,0.529,0,1,0,0,NONE,2.6851
+OBS_GEOMETRY STAIRS,RAVAGER,west,VANILLA,true,false,false,400,1,19.180,1.082,0,-1,-1,-1,-,42.7671
+OBS_GEOMETRY CORNER_STAIRS,PIG,north,VANILLA,true,true,true,132,1,18.963,0.570,0,-1,-1,-1,-,0.6105
+OBS_GEOMETRY CORNER_STAIRS,PIG,north,OBSERVATORY,true,true,true,134,2,18.996,0.538,0,1,0,0,NONE,3.4924
+OBS_GEOMETRY CORNER_STAIRS,PIG,east,OBSERVATORY,true,true,true,134,2,18.996,0.538,0,1,0,0,NONE,4.4331
+OBS_GEOMETRY CORNER_STAIRS,PIG,east,VANILLA,true,true,true,132,1,18.963,0.570,0,-1,-1,-1,-,0.4590
+OBS_GEOMETRY CORNER_STAIRS,PIG,south,VANILLA,true,true,true,132,1,18.963,0.570,0,-1,-1,-1,-,0.4685
+OBS_GEOMETRY CORNER_STAIRS,PIG,south,OBSERVATORY,true,true,true,134,2,18.996,0.538,0,1,0,0,NONE,3.3251
+OBS_GEOMETRY CORNER_STAIRS,PIG,west,OBSERVATORY,true,true,true,134,2,18.996,0.538,0,1,0,0,NONE,3.6245
+OBS_GEOMETRY CORNER_STAIRS,PIG,west,VANILLA,true,true,true,132,1,18.963,0.570,0,-1,-1,-1,-,0.4469
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,north,VANILLA,true,true,true,163,1,20.234,0.590,0,-1,-1,-1,-,0.5046
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,north,OBSERVATORY,true,true,true,165,2,20.795,0.537,0,2,0,0,NONE,3.2120
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,east,OBSERVATORY,true,true,true,165,2,20.795,0.537,0,2,0,0,NONE,2.9934
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,east,VANILLA,true,true,true,163,1,20.234,0.590,0,-1,-1,-1,-,0.4270
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,south,VANILLA,true,true,true,163,1,20.234,0.590,0,-1,-1,-1,-,0.4217
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,south,OBSERVATORY,true,true,true,165,2,20.795,0.537,0,2,0,0,NONE,3.1142
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,west,OBSERVATORY,true,true,true,165,2,20.795,0.537,0,2,0,0,NONE,3.0080
+OBS_GEOMETRY CORNER_STAIRS,ZOMBIE,west,VANILLA,true,true,true,163,1,20.234,0.590,0,-1,-1,-1,-,0.4472
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,north,VANILLA,true,false,false,400,1,18.495,1.082,0,-1,-1,-1,-,38.7072
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,north,OBSERVATORY,true,true,true,94,2,18.990,0.529,0,1,0,0,NONE,1.9359
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,east,OBSERVATORY,true,true,true,94,2,18.990,0.574,0,1,0,0,NONE,1.7426
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,east,VANILLA,true,true,true,93,1,19.061,0.616,0,-1,-1,-1,-,0.5105
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,south,VANILLA,true,true,true,93,1,19.061,0.616,0,-1,-1,-1,-,0.5545
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,south,OBSERVATORY,true,true,true,94,2,18.990,0.574,0,1,0,0,NONE,1.8525
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,west,OBSERVATORY,true,true,true,94,2,18.990,0.529,0,1,0,0,NONE,1.8283
+OBS_GEOMETRY CORNER_STAIRS,RAVAGER,west,VANILLA,true,false,false,400,1,18.495,1.082,0,-1,-1,-1,-,45.1792
+OBS_GEOMETRY MIXED_LEVELS,PIG,north,VANILLA,true,true,true,132,1,19.023,0.508,0,-1,-1,-1,-,0.8435
+OBS_GEOMETRY MIXED_LEVELS,PIG,north,OBSERVATORY,true,true,true,132,2,18.908,0.624,0,1,0,0,NONE,3.2395
+OBS_GEOMETRY MIXED_LEVELS,PIG,east,OBSERVATORY,true,true,true,132,2,18.908,0.624,0,1,0,0,NONE,2.6647
+OBS_GEOMETRY MIXED_LEVELS,PIG,east,VANILLA,true,true,true,132,1,19.023,0.508,0,-1,-1,-1,-,0.5716
+OBS_GEOMETRY MIXED_LEVELS,PIG,south,VANILLA,true,true,true,132,1,19.023,0.508,0,-1,-1,-1,-,0.5209
+OBS_GEOMETRY MIXED_LEVELS,PIG,south,OBSERVATORY,true,true,true,132,2,18.908,0.624,0,1,0,0,NONE,2.9385
+OBS_GEOMETRY MIXED_LEVELS,PIG,west,OBSERVATORY,true,true,true,132,2,18.908,0.624,0,1,0,0,NONE,2.7935
+OBS_GEOMETRY MIXED_LEVELS,PIG,west,VANILLA,true,true,true,132,1,19.023,0.508,0,-1,-1,-1,-,0.4624
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,north,VANILLA,true,true,true,163,1,21.220,0.585,0,-1,-1,-1,-,0.4129
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,north,OBSERVATORY,true,true,true,157,2,19.056,0.539,0,1,0,0,NONE,2.9277
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,east,OBSERVATORY,true,true,true,157,2,19.056,0.539,0,1,0,0,NONE,3.0329
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,east,VANILLA,true,true,true,163,1,21.220,0.585,0,-1,-1,-1,-,0.4590
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,south,VANILLA,true,true,true,163,1,21.220,0.585,0,-1,-1,-1,-,0.6241
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,south,OBSERVATORY,true,true,true,157,2,19.056,0.539,0,1,0,0,NONE,2.8182
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,west,OBSERVATORY,true,true,true,157,2,19.056,0.539,0,1,0,0,NONE,2.3808
+OBS_GEOMETRY MIXED_LEVELS,ZOMBIE,west,VANILLA,true,true,true,163,1,21.220,0.585,0,-1,-1,-1,-,0.4002
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,north,VANILLA,true,false,false,400,1,18.495,1.082,0,-1,-1,-1,-,32.5457
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,north,OBSERVATORY,true,true,true,94,2,18.990,0.529,0,1,0,0,NONE,2.5826
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,east,OBSERVATORY,true,true,true,94,2,18.990,0.574,0,1,0,0,NONE,1.6173
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,east,VANILLA,true,true,true,93,1,19.061,0.616,0,-1,-1,-1,-,0.4941
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,south,VANILLA,true,true,true,93,1,19.061,0.616,0,-1,-1,-1,-,0.5835
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,south,OBSERVATORY,true,true,true,94,2,18.990,0.574,0,1,0,0,NONE,2.4058
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,west,OBSERVATORY,true,true,true,94,2,18.990,0.529,0,1,0,0,NONE,1.8440
+OBS_GEOMETRY MIXED_LEVELS,RAVAGER,west,VANILLA,true,false,false,400,1,18.495,1.082,0,-1,-1,-1,-,30.6044
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,north,VANILLA,true,true,true,134,1,18.830,0.551,0,-1,-1,-1,-,3.8487
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,north,OBSERVATORY,true,true,true,137,2,18.927,0.531,0,2,0,0,NONE,4.3810
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,east,OBSERVATORY,true,true,true,137,2,18.927,0.531,0,2,0,0,NONE,3.2849
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,east,VANILLA,true,true,true,134,1,18.830,0.551,0,-1,-1,-1,-,1.3925
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,south,VANILLA,true,true,true,134,1,18.830,0.551,0,-1,-1,-1,-,0.6662
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,south,OBSERVATORY,true,true,true,137,2,18.927,0.531,0,2,0,0,NONE,3.3409
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,west,OBSERVATORY,true,true,true,137,2,18.927,0.531,0,2,0,0,NONE,2.9204
+OBS_GEOMETRY PARTIAL_SURFACES,PIG,west,VANILLA,true,true,true,134,1,18.830,0.551,0,-1,-1,-1,-,0.6276
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,north,VANILLA,true,true,true,158,1,19.157,0.588,0,-1,-1,-1,-,0.4531
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,north,OBSERVATORY,true,true,true,161,2,19.267,0.589,0,2,0,0,NONE,3.9570
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,east,OBSERVATORY,true,true,true,161,2,19.267,0.589,0,2,0,0,NONE,3.0385
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,east,VANILLA,true,true,true,158,1,19.157,0.588,0,-1,-1,-1,-,0.6340
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,south,VANILLA,true,true,true,158,1,19.157,0.588,0,-1,-1,-1,-,0.5619
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,south,OBSERVATORY,true,true,true,161,2,19.267,0.589,0,2,0,0,NONE,3.5418
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,west,OBSERVATORY,true,true,true,161,2,19.267,0.589,0,2,0,0,NONE,2.8044
+OBS_GEOMETRY PARTIAL_SURFACES,ZOMBIE,west,VANILLA,true,true,true,158,1,19.157,0.588,0,-1,-1,-1,-,0.5576
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,north,VANILLA,true,false,false,400,1,17.809,1.150,0,-1,-1,-1,-,36.7125
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,north,OBSERVATORY,true,true,true,98,2,18.438,0.547,1,1,0,0,NONE,1.9594
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,east,OBSERVATORY,true,true,true,98,2,18.439,0.591,1,1,0,0,NONE,2.1836
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,east,VANILLA,true,true,true,96,1,18.481,0.599,0,-1,-1,-1,-,0.5457
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,south,VANILLA,true,true,true,96,1,18.481,0.599,0,-1,-1,-1,-,0.5152
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,south,OBSERVATORY,true,true,true,98,2,18.439,0.590,1,1,0,0,NONE,2.3912
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,west,OBSERVATORY,true,true,true,98,2,18.439,0.547,1,1,0,0,NONE,2.0786
+OBS_GEOMETRY PARTIAL_SURFACES,RAVAGER,west,VANILLA,true,false,false,400,1,17.809,1.150,0,-1,-1,-1,-,49.2890
+OBS_GEOMETRY UNEVEN,PIG,north,VANILLA,true,true,true,188,1,26.701,0.591,12,-1,-1,-1,-,0.6429
+OBS_GEOMETRY UNEVEN,PIG,north,OBSERVATORY,true,true,true,200,2,28.598,0.571,18,11,0,0,NONE,7.5714
+OBS_GEOMETRY UNEVEN,PIG,east,OBSERVATORY,true,true,true,200,2,28.598,0.571,18,11,0,0,NONE,5.1578
+OBS_GEOMETRY UNEVEN,PIG,east,VANILLA,true,true,true,188,1,26.701,0.591,12,-1,-1,-1,-,3.4278
+OBS_GEOMETRY UNEVEN,PIG,south,VANILLA,true,true,true,188,1,26.701,0.591,12,-1,-1,-1,-,1.8255
+OBS_GEOMETRY UNEVEN,PIG,south,OBSERVATORY,true,true,true,200,2,28.598,0.571,18,11,0,0,NONE,4.7177
+OBS_GEOMETRY UNEVEN,PIG,west,OBSERVATORY,true,true,true,200,2,28.598,0.571,18,11,0,0,NONE,4.2639
+OBS_GEOMETRY UNEVEN,PIG,west,VANILLA,true,true,true,188,1,26.701,0.591,12,-1,-1,-1,-,0.5191
+OBS_GEOMETRY UNEVEN,ZOMBIE,north,VANILLA,true,true,true,201,1,27.567,0.532,9,-1,-1,-1,-,0.5777
+OBS_GEOMETRY UNEVEN,ZOMBIE,north,OBSERVATORY,true,true,true,205,2,27.643,0.528,4,9,0,0,NONE,4.1241
+OBS_GEOMETRY UNEVEN,ZOMBIE,east,OBSERVATORY,true,true,true,205,2,27.643,0.528,4,9,0,0,NONE,3.8695
+OBS_GEOMETRY UNEVEN,ZOMBIE,east,VANILLA,true,true,true,201,1,27.567,0.532,9,-1,-1,-1,-,0.6241
+OBS_GEOMETRY UNEVEN,ZOMBIE,south,VANILLA,true,true,true,201,1,27.567,0.532,9,-1,-1,-1,-,0.5838
+OBS_GEOMETRY UNEVEN,ZOMBIE,south,OBSERVATORY,true,true,true,205,2,27.643,0.528,4,9,0,0,NONE,3.6787
+OBS_GEOMETRY UNEVEN,ZOMBIE,west,OBSERVATORY,true,true,true,205,2,27.643,0.528,4,9,0,0,NONE,3.9484
+OBS_GEOMETRY UNEVEN,ZOMBIE,west,VANILLA,true,true,true,201,1,27.567,0.532,9,-1,-1,-1,-,0.6245
+OBS_GEOMETRY UNEVEN,RAVAGER,north,VANILLA,true,false,false,400,1,38.549,1.600,10,-1,-1,-1,-,130.8489
+OBS_GEOMETRY UNEVEN,RAVAGER,north,OBSERVATORY,true,false,false,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,2.8464
+OBS_GEOMETRY UNEVEN,RAVAGER,east,OBSERVATORY,true,false,false,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.6712
+OBS_GEOMETRY UNEVEN,RAVAGER,east,VANILLA,true,false,false,400,1,39.099,1.232,8,-1,-1,-1,-,117.3692
+OBS_GEOMETRY UNEVEN,RAVAGER,south,VANILLA,true,true,true,147,1,30.067,0.598,15,-1,-1,-1,-,0.5304
+OBS_GEOMETRY UNEVEN,RAVAGER,south,OBSERVATORY,true,true,true,139,2,28.530,0.598,6,4,0,0,NONE,5.1127
+OBS_GEOMETRY UNEVEN,RAVAGER,west,OBSERVATORY,true,false,false,120,2,3.681,17.450,1,5,0,4,UNREACHABLE,3.1457
+OBS_GEOMETRY UNEVEN,RAVAGER,west,VANILLA,true,true,true,173,1,38.852,0.593,9,-1,-1,-1,-,0.6648
+OBS_GEOMETRY DROP_THREE,PIG,north,VANILLA,true,true,true,137,1,20.019,0.627,0,-1,-1,-1,-,0.4863
+OBS_GEOMETRY DROP_THREE,PIG,north,OBSERVATORY,true,true,true,152,2,20.160,0.573,0,3,0,1,NONE,4.0248
+OBS_GEOMETRY DROP_THREE,PIG,east,OBSERVATORY,true,true,true,152,2,20.160,0.573,0,3,0,1,NONE,2.9706
+OBS_GEOMETRY DROP_THREE,PIG,east,VANILLA,true,true,true,137,1,20.019,0.627,0,-1,-1,-1,-,0.4771
+OBS_GEOMETRY DROP_THREE,PIG,south,VANILLA,true,true,true,137,1,20.019,0.627,0,-1,-1,-1,-,0.4954
+OBS_GEOMETRY DROP_THREE,PIG,south,OBSERVATORY,true,true,true,152,2,20.160,0.573,0,3,0,1,NONE,2.4839
+OBS_GEOMETRY DROP_THREE,PIG,west,OBSERVATORY,true,true,true,152,2,20.160,0.573,0,3,0,1,NONE,3.0208
+OBS_GEOMETRY DROP_THREE,PIG,west,VANILLA,true,true,true,137,1,20.019,0.627,0,-1,-1,-1,-,0.3460
+OBS_GEOMETRY DROP_THREE,ZOMBIE,north,VANILLA,true,true,true,158,1,19.891,0.607,0,-1,-1,-1,-,0.4617
+OBS_GEOMETRY DROP_THREE,ZOMBIE,north,OBSERVATORY,true,true,true,176,2,20.282,0.584,0,3,0,1,NONE,3.8035
+OBS_GEOMETRY DROP_THREE,ZOMBIE,east,OBSERVATORY,true,true,true,176,2,20.282,0.584,0,3,0,1,NONE,3.4731
+OBS_GEOMETRY DROP_THREE,ZOMBIE,east,VANILLA,true,true,true,158,1,19.891,0.607,0,-1,-1,-1,-,0.4760
+OBS_GEOMETRY DROP_THREE,ZOMBIE,south,VANILLA,true,true,true,158,1,19.891,0.607,0,-1,-1,-1,-,0.5653
+OBS_GEOMETRY DROP_THREE,ZOMBIE,south,OBSERVATORY,true,true,true,176,2,20.282,0.584,0,3,0,1,NONE,3.7002
+OBS_GEOMETRY DROP_THREE,ZOMBIE,west,OBSERVATORY,true,true,true,176,2,20.282,0.584,0,3,0,1,NONE,3.6540
+OBS_GEOMETRY DROP_THREE,ZOMBIE,west,VANILLA,true,true,true,158,1,19.891,0.607,0,-1,-1,-1,-,0.3698
+OBS_GEOMETRY DROP_FIVE,PIG,north,VANILLA,false,false,true,400,1,7.727,11.425,0,-1,-1,-1,-,114.6357
+OBS_GEOMETRY DROP_FIVE,PIG,north,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.6054
+OBS_GEOMETRY DROP_FIVE,PIG,east,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.1904
+OBS_GEOMETRY DROP_FIVE,PIG,east,VANILLA,false,false,true,400,1,7.727,11.425,0,-1,-1,-1,-,106.5714
+OBS_GEOMETRY DROP_FIVE,PIG,south,VANILLA,false,false,true,400,1,7.727,11.425,0,-1,-1,-1,-,108.3275
+OBS_GEOMETRY DROP_FIVE,PIG,south,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.1657
+OBS_GEOMETRY DROP_FIVE,PIG,west,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.0648
+OBS_GEOMETRY DROP_FIVE,PIG,west,VANILLA,false,false,true,400,1,7.727,11.425,0,-1,-1,-1,-,110.9253
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,north,VANILLA,false,false,true,400,1,7.797,11.362,0,-1,-1,-1,-,120.6801
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,north,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.3174
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,east,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.2765
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,east,VANILLA,false,false,true,400,1,7.797,11.362,0,-1,-1,-1,-,113.7405
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,south,VANILLA,false,false,true,400,1,7.797,11.362,0,-1,-1,-1,-,114.3132
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,south,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.5013
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,west,OBSERVATORY,false,false,true,120,-1,0.000,18.682,0,4,0,4,UNREACHABLE,2.3316
+OBS_GEOMETRY DROP_FIVE,ZOMBIE,west,VANILLA,false,false,true,400,1,7.797,11.362,0,-1,-1,-1,-,113.0066
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,north,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.7751
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,north,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.8279
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,east,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.0376
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,east,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.6194
+[12:04:26] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from https://api.minecraftservices.com/publickeys due to api.minecraftservices.com
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:108) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:57) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo.fetch(YggdrasilServicesKeyInfo.java:114) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo$1.run(YggdrasilServicesKeyInfo.java:89) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572) ~[?:?] {}
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[?:?] {}
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+Caused by: java.net.UnknownHostException: api.minecraftservices.com
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:567) ~[?:?] {}
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:351) ~[?:?] {}
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[?:?] {}
+	at java.base/sun.security.ssl.SSLSocketImpl.connect(SSLSocketImpl.java:304) ~[?:?] {}
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:539) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:644) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.<init>(HttpsClient.java:265) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.New(HttpsClient.java:378) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.getNewHttpClient(AbstractDelegateHttpsURLConnection.java:196) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1305) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1146) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1075) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.connect(AbstractDelegateHttpsURLConnection.java:181) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1707) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1632) ~[?:?] {}
+	at java.base/java.net.HttpURLConnection.getResponseCode(HttpURLConnection.java:531) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getResponseCode(HttpsURLConnectionImpl.java:307) ~[?:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:84) ~[authlib-6.0.54.jar%2377!/:?] {}
+	... 9 more
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,south,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2704
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,south,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.8728
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,west,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.7063
+OBS_GEOMETRY OPEN_DOOR,CHICKEN,west,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3953
+OBS_GEOMETRY OPEN_DOOR,PIG,north,VANILLA,false,false,true,400,1,7.050,10.950,307,-1,-1,-1,-,0.9670
+OBS_GEOMETRY OPEN_DOOR,PIG,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.8562
+OBS_GEOMETRY OPEN_DOOR,PIG,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.8680
+OBS_GEOMETRY OPEN_DOOR,PIG,east,VANILLA,false,false,true,400,1,7.050,10.950,307,-1,-1,-1,-,0.8597
+OBS_GEOMETRY OPEN_DOOR,PIG,south,VANILLA,false,false,true,400,1,7.050,10.950,307,-1,-1,-1,-,0.7493
+OBS_GEOMETRY OPEN_DOOR,PIG,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.8584
+OBS_GEOMETRY OPEN_DOOR,PIG,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.6157
+OBS_GEOMETRY OPEN_DOOR,PIG,west,VANILLA,false,false,true,400,1,7.050,10.950,307,-1,-1,-1,-,0.8443
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,north,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4563
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,north,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,4.3041
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,east,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.6070
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,east,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3096
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,south,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3042
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,south,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.6356
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,west,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.7390
+OBS_GEOMETRY OPEN_DOOR,ZOMBIE,west,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3695
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,north,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,56.7188
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3357
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.5769
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,east,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,55.3642
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,south,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,52.0712
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.5004
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.4852
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE,west,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,55.8318
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE_OPENER,north,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,18.3213
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE_OPENER,east,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,9.5353
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE_OPENER,south,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,6.7081
+OBS_GEOMETRY CLOSED_DOOR,ZOMBIE_OPENER,west,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,5.4732
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,north,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,1.3121
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,north,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,4.2946
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,east,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.7266
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,east,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.4965
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,south,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3136
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,south,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.6660
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,west,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.6162
+OBS_GEOMETRY FENCE_GATE_OPEN,CHICKEN,west,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2895
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,north,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3549
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,north,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.1866
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,east,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.8768
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,east,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3303
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,south,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3307
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,south,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.7862
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,west,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.5117
+OBS_GEOMETRY FENCE_GATE_OPEN,PIG,west,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2882
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,north,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3145
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,north,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.8006
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,east,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.6261
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,east,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.2854
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,south,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.2787
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,south,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.5817
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,west,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.4277
+OBS_GEOMETRY FENCE_GATE_OPEN,ZOMBIE,west,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3480
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,north,VANILLA,false,false,true,400,1,6.648,11.352,0,-1,-1,-1,-,65.3222
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3507
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.2761
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,east,VANILLA,false,false,true,400,1,6.648,11.352,0,-1,-1,-1,-,51.7811
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,south,VANILLA,false,false,true,400,1,6.648,11.352,0,-1,-1,-1,-,51.4044
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3603
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3400
+OBS_GEOMETRY FENCE_GATE_CLOSED,CHICKEN,west,VANILLA,false,false,true,400,1,6.648,11.352,0,-1,-1,-1,-,55.8008
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,north,VANILLA,false,false,true,400,1,6.783,11.217,0,-1,-1,-1,-,51.1306
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3170
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.1082
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,east,VANILLA,false,false,true,400,1,6.783,11.217,0,-1,-1,-1,-,54.2846
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,south,VANILLA,false,false,true,400,1,6.783,11.217,0,-1,-1,-1,-,52.1129
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.4349
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.2426
+OBS_GEOMETRY FENCE_GATE_CLOSED,PIG,west,VANILLA,false,false,true,400,1,6.783,11.217,0,-1,-1,-1,-,52.5732
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,north,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,52.5215
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.0679
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3951
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,east,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,47.7537
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,south,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,47.3424
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3904
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3303
+OBS_GEOMETRY FENCE_GATE_CLOSED,ZOMBIE,west,VANILLA,false,false,true,400,1,6.770,11.230,0,-1,-1,-1,-,56.7059
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,north,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2871
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,north,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.9743
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,east,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,3.0796
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,east,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.3278
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,south,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2392
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,south,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,4.1797
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,west,OBSERVATORY,true,true,true,132,2,17.376,0.624,0,1,0,0,NONE,2.9046
+OBS_GEOMETRY LOW_TRAPDOORS,PIG,west,VANILLA,true,true,true,131,1,17.418,0.582,0,-1,-1,-1,-,0.2831
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,north,VANILLA,false,false,true,400,1,5.200,12.800,314,-1,-1,-1,-,0.6367
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,2.1019
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.5082
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,east,VANILLA,false,false,true,400,1,5.200,12.800,314,-1,-1,-1,-,0.7512
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,south,VANILLA,false,false,true,400,1,5.200,12.800,314,-1,-1,-1,-,0.7438
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3213
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.4397
+OBS_GEOMETRY LOW_TRAPDOORS,ZOMBIE,west,VANILLA,false,false,true,400,1,5.200,12.800,314,-1,-1,-1,-,0.8965
+OBS_GEOMETRY FENCE_SLALOM,PIG,north,VANILLA,true,true,true,177,1,23.287,0.624,0,-1,-1,-1,-,1.0620
+OBS_GEOMETRY FENCE_SLALOM,PIG,north,OBSERVATORY,true,true,true,177,8,22.468,0.615,0,1,0,0,NONE,6.3545
+OBS_GEOMETRY FENCE_SLALOM,PIG,east,OBSERVATORY,true,true,true,177,8,22.468,0.615,0,1,0,0,NONE,5.2682
+OBS_GEOMETRY FENCE_SLALOM,PIG,east,VANILLA,true,true,true,177,1,23.287,0.624,0,-1,-1,-1,-,1.3348
+OBS_GEOMETRY FENCE_SLALOM,PIG,south,VANILLA,true,true,true,177,1,23.287,0.624,0,-1,-1,-1,-,0.5338
+OBS_GEOMETRY FENCE_SLALOM,PIG,south,OBSERVATORY,true,true,true,177,8,22.468,0.615,0,1,0,0,NONE,4.7531
+OBS_GEOMETRY FENCE_SLALOM,PIG,west,OBSERVATORY,true,true,true,177,8,22.468,0.615,0,1,0,0,NONE,4.1645
+OBS_GEOMETRY FENCE_SLALOM,PIG,west,VANILLA,true,true,true,177,1,23.287,0.624,0,-1,-1,-1,-,0.5338
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,north,VANILLA,true,true,true,208,1,23.257,0.621,0,-1,-1,-1,-,0.6583
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,north,OBSERVATORY,true,true,true,207,8,22.435,0.607,0,1,0,0,NONE,5.3759
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,east,OBSERVATORY,true,true,true,207,8,22.435,0.607,0,1,0,0,NONE,5.0305
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,east,VANILLA,true,true,true,208,1,23.257,0.621,0,-1,-1,-1,-,0.5985
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,south,VANILLA,true,true,true,208,1,23.257,0.621,0,-1,-1,-1,-,0.6062
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,south,OBSERVATORY,true,true,true,207,8,22.435,0.607,0,1,0,0,NONE,4.4208
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,west,OBSERVATORY,true,true,true,207,8,22.435,0.607,0,1,0,0,NONE,5.0511
+OBS_GEOMETRY FENCE_SLALOM,ZOMBIE,west,VANILLA,true,true,true,208,1,23.257,0.621,0,-1,-1,-1,-,0.7365
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,north,VANILLA,false,false,true,400,1,25.729,1.069,42,-1,-1,-1,-,59.1709
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.9017
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.8324
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,east,VANILLA,false,true,false,165,1,25.699,0.480,42,-1,-1,-1,-,1.9631
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,south,VANILLA,false,true,false,165,1,25.653,0.480,42,-1,-1,-1,-,1.6691
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.6569
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.7135
+OBS_GEOMETRY FENCE_SLALOM,SPIDER,west,VANILLA,false,false,true,400,1,25.727,1.070,42,-1,-1,-1,-,39.4368
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,north,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4232
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,north,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,3.1194
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,east,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.9439
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,east,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4705
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,south,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4152
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,south,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.7031
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,west,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.1939
+OBS_GEOMETRY TWO_WIDE_GAP,ZOMBIE,west,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3037
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,north,VANILLA,true,false,false,400,1,17.321,0.919,0,-1,-1,-1,-,46.3529
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,north,OBSERVATORY,true,true,true,94,2,17.633,0.465,0,1,0,0,NONE,1.8612
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,east,OBSERVATORY,true,true,true,94,2,17.624,0.536,0,1,0,0,NONE,1.7618
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,east,VANILLA,true,true,true,93,1,17.692,0.623,0,-1,-1,-1,-,0.6283
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,south,VANILLA,true,true,true,95,1,18.011,0.520,0,-1,-1,-1,-,0.5981
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,south,OBSERVATORY,true,true,true,97,2,18.108,0.505,0,1,0,0,NONE,1.7331
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,west,OBSERVATORY,true,true,true,96,2,17.967,0.456,0,1,0,0,NONE,1.7189
+OBS_GEOMETRY TWO_WIDE_GAP,SPIDER,west,VANILLA,true,false,false,400,1,17.832,0.816,0,-1,-1,-1,-,46.2449
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,north,VANILLA,true,false,false,400,1,17.127,1.082,0,-1,-1,-1,-,52.0369
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,north,OBSERVATORY,true,true,true,94,2,17.633,0.465,0,1,0,0,NONE,1.9294
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,east,OBSERVATORY,true,true,true,94,2,17.624,0.536,0,1,0,0,NONE,1.8435
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,east,VANILLA,true,true,true,93,1,17.693,0.616,0,-1,-1,-1,-,0.4924
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,south,VANILLA,true,true,true,118,1,22.741,0.501,14,-1,-1,-1,-,0.5390
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,south,OBSERVATORY,true,true,true,116,2,22.136,0.468,8,3,0,0,NONE,2.4281
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,west,OBSERVATORY,true,true,true,114,2,21.833,0.567,5,3,0,0,NONE,2.6243
+OBS_GEOMETRY TWO_WIDE_GAP,RAVAGER,west,VANILLA,true,false,false,400,1,20.036,0.985,10,-1,-1,-1,-,37.5025
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,north,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3423
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,north,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.0543
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,east,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.1542
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,east,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.3658
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,south,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4755
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,south,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,2.1184
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,west,OBSERVATORY,true,true,true,156,2,17.448,0.552,0,1,0,0,NONE,1.7420
+OBS_GEOMETRY ONE_WIDE_GAP,ZOMBIE,west,VANILLA,true,true,true,154,1,17.370,0.630,0,-1,-1,-1,-,0.4892
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,north,VANILLA,false,false,true,400,1,24.976,0.856,36,-1,-1,-1,-,38.5773
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.4712
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.3165
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,east,VANILLA,false,true,false,141,1,25.303,0.612,36,-1,-1,-1,-,1.0905
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,south,VANILLA,false,true,false,141,1,25.303,0.613,36,-1,-1,-1,-,1.1355
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.7150
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,1.9453
+OBS_GEOMETRY ONE_WIDE_GAP,SPIDER,west,VANILLA,false,false,true,400,1,24.976,0.856,36,-1,-1,-1,-,42.2449
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,north,VANILLA,false,false,true,400,1,7.224,10.873,0,-1,-1,-1,-,165.0022
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,north,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,2.2395
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,east,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,2.4334
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,east,VANILLA,false,false,true,400,1,6.847,11.217,0,-1,-1,-1,-,185.1273
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,south,VANILLA,false,false,true,400,1,6.847,11.217,0,-1,-1,-1,-,185.7977
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,south,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,3.2584
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,west,OBSERVATORY,false,false,true,120,-1,0.000,18.000,0,4,0,4,UNREACHABLE,3.0647
+OBS_GEOMETRY ONE_WIDE_GAP,RAVAGER,west,VANILLA,false,false,true,400,1,7.224,10.873,0,-1,-1,-1,-,180.0600
+[12:09:54] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[12:09:54] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[12:09:54] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[12:09:55] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+BUILD SUCCESSFUL in 10m 46s
+7 actionable tasks: 2 executed, 5 up-to-date

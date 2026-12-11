@@ -1,0 +1,10 @@
+// Gameplay demonstrations (2.2.0, development only). OBS_DEMO_SCENARIO=<name> runs one scenario:
+// ./gradlew -I benchmarks/demo.gradle runServer
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/demo/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}

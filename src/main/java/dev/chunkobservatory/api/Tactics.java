@@ -173,7 +173,7 @@ public final class Tactics {
 
     private static void failedRoute(Observatory.Agent agent, BlockPos goal) {
         agent.memory().remember(SpatialMemory.Kind.NAVIGATION_FAILURE, agent.level().dimension(), goal,
-                SpatialMemory.Source.LEARNED, 0.6, agent.now(), 2_400);
+                SpatialMemory.Source.LEARNED, 0.8, agent.now(), 2_400);
     }
 
     /**
@@ -237,9 +237,9 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
-                goal = null;
                 blocked = 0;
-                agent.movement().stop();
+                if (goal != null) agent.movement().stop();
+                goal = null;
             }
         };
     }
@@ -366,7 +366,7 @@ public final class Tactics {
             long now = agent.now();
             return loaded(agent.level(), goal)
                     && agent.memory().near(SpatialMemory.Kind.SEARCHED, dimension, goal, 2, now) < 0.5
-                    && agent.memory().near(SpatialMemory.Kind.NAVIGATION_FAILURE, dimension, goal, 1.5, now) < 0.5
+                    && agent.memory().near(SpatialMemory.Kind.NAVIGATION_FAILURE, dimension, goal, 1.5, now) < 0.3
                     && agent.memory().near(SpatialMemory.Kind.DANGER, dimension, goal, 3, now) < 0.5;
         }
 
@@ -485,9 +485,9 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
-                goal = null;
                 blocked = 0;
-                agent.movement().stop();
+                if (goal != null) agent.movement().stop();
+                goal = null;
             }
         };
     }
@@ -519,7 +519,7 @@ public final class Tactics {
                 for (int attempt = 0; attempt < waypoints.size(); attempt++) {
                     var goal = waypoints.get(index);
                     if (!moving && (!loaded(agent.level(), goal)
-                            || agent.memory().near(SpatialMemory.Kind.NAVIGATION_FAILURE, dimension, goal, 1.5, now) >= 0.5
+                            || agent.memory().near(SpatialMemory.Kind.NAVIGATION_FAILURE, dimension, goal, 1.5, now) >= 0.3
                             || agent.memory().near(SpatialMemory.Kind.DANGER, dimension, goal, 4, now) >= 0.5)) {
                         index = (index + 1) % waypoints.size();
                         continue;
@@ -548,9 +548,9 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
+                if (moving) agent.movement().stop();
                 moving = false;
                 waitUntil = -1;
-                agent.movement().stop();
             }
         };
     }
@@ -584,8 +584,8 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
+                if (returning) agent.movement().stop();
                 returning = false;
-                agent.movement().stop();
             }
         };
     }
@@ -635,9 +635,9 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
-                goal = null;
                 blocked = 0;
-                agent.movement().stop();
+                if (goal != null) agent.movement().stop();
+                goal = null;
             }
         };
     }
@@ -708,9 +708,9 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
-                goal = null;
+                if (goal != null) agent.movement().stop();
                 candidates = null;
-                agent.movement().stop();
+                goal = null;
             }
         };
     }
@@ -796,13 +796,13 @@ public final class Tactics {
             }
 
             @Override public void stop(Observatory.Agent agent) {
-                goal = null;
+                if (goal != null) agent.movement().stop();
                 side = 0;
                 var member = squad == null ? null : squad.apply(agent);
                 if (member != null) {
                     member.release();
                 }
-                agent.movement().stop();
+                goal = null;
             }
         };
     }

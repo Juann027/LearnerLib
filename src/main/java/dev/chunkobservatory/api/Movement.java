@@ -343,23 +343,31 @@ public final class Movement {
         }
 
         /** The node the body rests in; a mob in the air above its floor uses the cell below. */
+        /** Vertical, then horizontal search order for {@link #resolveGoal}: nearest first. */
+        private static final int[][] GOAL_OFFSETS = {
+                {0, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, -2, 0},
+                {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
+                {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1},
+                {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1},
+                {1, 0, 1}, {1, 0, -1}, {-1, 0, 1}, {-1, 0, -1}};
+
         /**
-         * The node standing on the goal block. A body spanning an even number of columns is centred on
-         * block corners, so four nodes cover the goal column; the first usable one is chosen, keeping
-         * the order deterministic. Null when none fits.
+         * The node to plan to for a requested goal (since 2.2.0). Perceived positions are often not
+         * standable cells (the edge of a stair, the air above a slab, mid-jump), so the nearest usable
+         * node within one block horizontally (two below, one above) is chosen in a fixed order. A body
+         * spanning an even number of columns is centred on block corners, so the four corner nodes that
+         * cover each candidate column are tried too. Null when nothing nearby fits.
          */
         private BlockPos resolveGoal(BlockPos target) {
-            if (model.cost(target.getX(), target.getY(), target.getZ()) > 0) {
-                return target;
-            }
-            if (model.offset == 0) {
-                return null;
-            }
-            for (int i = 1; i < 4; i++) {
-                int x = target.getX() - (i & 1);
-                int z = target.getZ() - (i >> 1);
-                if (volume.available(x, z) && model.cost(x, target.getY(), z) > 0) {
-                    return new BlockPos(x, target.getY(), z);
+            int corners = model.offset == 0 ? 1 : 4;
+            for (var offset : GOAL_OFFSETS) {
+                for (int i = 0; i < corners; i++) {
+                    int x = target.getX() + offset[0] - (i & 1);
+                    int y = target.getY() + offset[1];
+                    int z = target.getZ() + offset[2] - (i >> 1);
+                    if (volume.available(x, z) && model.cost(x, y, z) > 0) {
+                        return x == target.getX() && y == target.getY() && z == target.getZ() ? target : new BlockPos(x, y, z);
+                    }
                 }
             }
             return null;
@@ -369,14 +377,39 @@ public final class Movement {
             double offset = model.offset;
             var start = offset == 0 ? mob.blockPosition()
                     : BlockPos.containing(mob.getX() - offset, mob.getY(), mob.getZ() - offset);
-            if (mode == RouteSearch.Mode.GROUND && Double.isNaN(model.floor(start))) {
-                var below = start.below();
-                double floor = model.floor(below);
-                if (!Double.isNaN(floor) && mob.getY() - floor < 1.3) {
-                    return below;
+            if (mode != RouteSearch.Mode.GROUND || model.cost(start.getX(), start.getY(), start.getZ()) > 0) {
+                return start;
+            }
+            // The mob may stand where no node is: on the low step of a stair (the stair cell is not a
+            // node, the cell above it is), mid-jump, or overlapping a neighbouring column. Choose the
+            // node whose floor matches the feet, nearest first. Only floors the body can step onto or
+            // drop from without falling further are accepted.
+            double feet = mob.getY();
+            BlockPos best = null;
+            double bestScore = Double.MAX_VALUE;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        int x = start.getX() + dx, y = start.getY() + dy, z = start.getZ() + dz;
+                        if (!volume.available(x, z) || model.cost(x, y, z) <= 0) {
+                            continue;
+                        }
+                        double floor = model.floor(x, y, z);
+                        double rise = floor - feet;
+                        if (rise > Math.max(model.step, 0.6) + TerrainModel.EPSILON || rise < -1.3) {
+                            continue;
+                        }
+                        double cx = x + 0.5 + offset - mob.getX();
+                        double cz = z + 0.5 + offset - mob.getZ();
+                        double score = cx * cx + cz * cz + Math.abs(rise);
+                        if (score < bestScore) {
+                            bestScore = score;
+                            best = new BlockPos(x, y, z);
+                        }
+                    }
                 }
             }
-            return start;
+            return best == null ? start : best;
         }
 
         private RouteSearch beginSearch(BlockPos from, BlockPos to, int limit) {
