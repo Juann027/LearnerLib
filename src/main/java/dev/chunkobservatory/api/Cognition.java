@@ -46,8 +46,69 @@ public final class Cognition {
         return composite(actions, Status.SUCCESS);
     }
 
+    /**
+     * Selector with memory: a RUNNING child keeps control on later ticks without earlier children
+     * being re-evaluated. Use {@link #priority} when higher branches must be able to interrupt.
+     */
     public static <C> Action<C> selector(List<Action<C>> actions) {
         return composite(actions, Status.FAILURE);
+    }
+
+    /** A guarded branch of {@link #priority}. */
+    public record Branch<C>(Predicate<C> condition, Action<C> action) {
+        public Branch {
+            Objects.requireNonNull(condition);
+            Objects.requireNonNull(action);
+        }
+    }
+
+    public static <C> Branch<C> branch(Predicate<C> condition, Action<C> action) {
+        return new Branch<>(condition, action);
+    }
+
+    /**
+     * Reactive selector (since 2.2.0). Every tick the conditions are tested in order and the first
+     * branch whose condition holds runs; a branch that returns FAILURE falls through to the next
+     * eligible branch in the same tick. When control moves to another branch, the previous branch is
+     * stopped before the new one ticks, so a lower-priority action never cancels the movement a
+     * higher one has just issued. FAILURE when no branch is eligible or all eligible branches fail.
+     */
+    public static <C> Action<C> priority(List<Branch<C>> branches) {
+        var options = List.copyOf(branches);
+        return new Action<>() {
+            private int active = -1;
+
+            @Override public Status tick(C context) {
+                for (int i = 0; i < options.size(); i++) {
+                    var option = options.get(i);
+                    if (!option.condition().test(context)) {
+                        continue;
+                    }
+                    if (active != i) {
+                        stop(context);
+                        active = i;
+                    }
+                    Status status = option.action().tick(context);
+                    if (status == Status.RUNNING) {
+                        return status;
+                    }
+                    stop(context);
+                    if (status == Status.SUCCESS) {
+                        return status;
+                    }
+                }
+                stop(context);
+                return Status.FAILURE;
+            }
+
+            @Override public void stop(C context) {
+                if (active >= 0) {
+                    int previous = active;
+                    active = -1;
+                    options.get(previous).action().stop(context);
+                }
+            }
+        };
     }
 
     private static <C> Action<C> composite(List<Action<C>> actions, Status advanceOn) {

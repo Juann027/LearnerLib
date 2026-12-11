@@ -122,3 +122,67 @@ No modo terrestre, o driver usa a altura de meio bloco ao passar por lajes infer
 ## Escadas retas (2.1.7)
 
 O driver terrestre pode usar o topo de blocos de escada reta e seca, colocados normalmente, como apoio para mobs de até 0,98 bloco de largura. As transições passam pelo eixo da escada. O driver aplica a mesma verificação de espaço disponível e usa pontos individuais ao atravessá-la. Para destinar o mob ao topo de um degrau, informe o bloco de ar acima da escada.
+
+## LearnerLib 2.2.0 (candidato de desenvolvimento)
+
+Todas as adições são opcionais e compatíveis com a 2.1.7: nenhuma assinatura pública foi removida ou alterada (ver `docs/API_SIGNATURES_2_2_0.txt` e `docs/COMPATIBILIDADE_2_2_0.txt`). Métodos novos em interfaces existentes são `default`. Todo o estado de agentes, memória, adaptação e squads pertence à thread do servidor; chamadas de outra thread lançam `IllegalStateException`.
+
+### Perfis de configuração
+
+`Observatory.Settings` ganhou constantes: `AMBIENT` (10/80 ticks, alcance 16, sem visão, sem persistência), `STANDARD` (igual a `DEFAULT`), `COMPANION` (2/10, alcance 32), `TACTICAL` (2/8, alcance 40) e `NPC` (4/20). `DEFAULT` e `RESPONSIVE` não mudaram.
+
+### Navegação por geometria de colisão
+
+O driver terrestre usa a geometria de colisão real (escadas em todas as orientações e formatos, lajes, camadas de neve, tapetes, alçapões, cercas, muros, portas e portões) e o volume do corpo. `NavigationProfile` descreve largura, altura, degrau, salto, queda segura e permissão de portas (record imutável; `with*` devolve cópias):
+
+```java
+var perfil = NavigationProfile.of(mob)          // derivado do mob: largura, altura, degrau, queda máxima
+        .withBody(1.8, 2.6)
+        .withStepHeight(1.0)
+        .withSafeDrop(5)
+        .withDoors(pos -> pos.closerThan(vila, 48)); // só abre portas de madeira com permissão
+agente.movement().profile(perfil);               // null restaura o perfil derivado
+```
+
+Portas fechadas continuam obstáculos sem permissão. Terreno descarregado nunca é tratado como seguro e o driver nunca carrega chunks. Corpos que ocupam um número par de colunas (largura > 1) andam entre cantos de bloco e cabem em passagens de duas colunas.
+
+`Movement.Driver` também oferece `failure()` (`Movement.Failure`: `UNREACHABLE`, `SEARCH_LIMIT`, `UNLOADED`, `OUT_OF_RANGE`, `UNSUPPORTED_BODY`, `INVALID_GOAL`, `STUCK`, `DOOR`), `remaining()`, `diagnostics()` (buscas, reparos locais, replanejamentos, expansões, rotas reutilizadas), `penalty(ToIntFunction<BlockPos>)` (custo extra de 0 a 64 por célula) e `share(RouteShare)` para reutilizar rotas de um squad. O destino pedido é resolvido para o nó ocupável mais próximo (até um bloco); quando nenhum serve, o driver informa `INVALID_GOAL`. Bloqueios na rota acionam reparo local antes de um replanejamento completo, e falhas repetidas no mesmo destino recuam 20/40/80/160 ticks.
+
+### Memória espacial e episódica
+
+`agent.memory()` devolve uma `SpatialMemory` limitada (64 lugares por agente, até 256 em instâncias próprias). Cada `Place` tem tipo (`VISITED`, `LAST_KNOWN_TARGET`, `FREQUENT_ROUTE`, `DANGER`, `NAVIGATION_FAILURE`, `SAFE`, `RESOURCE`, `SHELTER`, `FOOD`, `PLAYER_ACTIVITY`, `ENCOUNTER`, `SEARCHED`, `CUSTOM`), dimensão, posição, sujeito opcional (UUID, nunca referência de entidade), fonte (`PERCEIVED`, `INFERRED`, `PREDICTED`, `SHARED`, `LEARNED`, `PROVIDED`), confiança com decaimento linear, idade, validade e reforços. Evidências repetidas no mesmo lugar se combinam como evidências independentes. `penalties(dimensão, relógio)` converte perigo e falhas de rota em custo de navegação:
+
+```java
+agente.memory().remember(SpatialMemory.Kind.DANGER, nivel.dimension(), pos, SpatialMemory.Source.PERCEIVED, 0.9, agente.now(), 2400);
+agente.movement().penalty(agente.memory().penalties(nivel.dimension(), agente::now)); // ou Tactics.avoidRemembered(agente)
+```
+
+Com `Settings.persistent()`, memória e adaptação são salvas no mesmo anexo `chunkobservatory:memory` da 2.1.7, nas listas opcionais `places` e `adaptation`. Leitores 2.1.7 ignoram essas listas. A 2.2.0 lê anexos 2.1.7 sem alteração.
+
+### Aprendizado comportamental leve
+
+`agent.adaptation()` guarda estatísticas de sucesso e falha por chave, com meia-vida configurável (padrão 7.200 ticks), prior, bônus máximo (+25%), penalidade máxima (−50%) e no máximo 64 chaves (LRU). O ajuste é determinístico e explicável (`explain(chave, agora)`). `Tactics.learned(chave, pontuação, ação)` cria uma escolha de `Cognition.utility` cuja pontuação é ajustada pelo histórico e cujo resultado é registrado automaticamente. Nada usa redes neurais nem serviços externos.
+
+### Observação, previsão e inferência
+
+`Evidence.estimate(sujeito, agora)` funde as observações vivas de um sujeito e informa o tipo de conhecimento: `OBSERVED` (visto neste tick), `PREDICTED` (avistamento antigo extrapolado pela velocidade), `INFERRED` (som, vibração ou rastro) ou `SHARED` (comunicação do grupo). `observed` é a última posição realmente percebida. Sem observação viva não há estimativa: o agente não sabe onde está um alvo que nunca percebeu.
+
+### Primitivas táticas
+
+`Tactics` fornece ações reutilizáveis (uma instância por agente): `pursue`, `investigate` (aproximação, pontos de busca determinísticos, memória `SEARCHED`, abandono por tempo ou confiança; o objeto `Investigation` expõe fase e contadores), `retreat` (prefere lugares `SAFE` lembrados e registra `DANGER`), `patrol` (pula pontos com falha recente ou perigo), `guard`, `keepDistance`, `seekCover` (até 16 raios por decisão), `flank` (reserva posições no squad), `resumable` (interrompe e retoma um objetivo), `targets` (seleção contextual com histerese) e `learned`. As primitivas só movem o mob pelo driver, nunca teletransportam e só param o driver quando foram elas que o comandaram. As regras de jogo (ataque, dano, habilidades) continuam no mod consumidor.
+
+### Seletor reativo
+
+`Cognition.selector` tem memória: um filho em `RUNNING` continua no controle sem que os anteriores sejam reavaliados (comportamento da 2.1.7, mantido). Para que um ramo de prioridade maior interrompa o atual, use `Cognition.priority(List.of(Cognition.branch(condição, ação), ...))`: as condições são testadas a cada tick, o ramo anterior é parado antes de o novo agir e uma `FAILURE` passa para o próximo ramo elegível no mesmo tick.
+
+### Grupos
+
+`agent.squad(id)` coloca o agente no squad `id` do seu nível (no máximo 16 membros por squad padrão, 4 squads por agente, 256 squads por servidor). Um `Squad.Member` compartilha estimativas (`share`, no máximo 16 avistamentos no quadro, filtrados por alcance ao receber), reserva posições (`reserve`), disputa papéis com vagas (`claim`) e reutiliza rotas (`Movement.RouteShare`). Cada leitura custa no máximo o tamanho do quadro: a comunicação cresce linearmente com os membros. `Squad.Settings` define alcance, limite de membros e política de compartilhamento (`NONE`, `SIGHTINGS`, `FULL`). O membro sai do squad ao desanexar o agente.
+
+### Inteligência espacial
+
+`SpatialProfile` ganhou interpretações probabilísticas do perfil recente de um jogador: `hotspots`, `corridors` (fronteiras de chunk atravessadas repetidamente), `construction`, `abandoned` e `territoryCandidates`. `Observatory.field(nível)` devolve um `ActivityMap` decadente por chunk (presença, edições, visitantes distintos; meia-vida de 24.000 ticks, no máximo 4.096 chunks por dimensão) com `heat`, `hotspots` e `quiet`. Esses dados são do desenvolvedor do mod: nenhum agente os recebe automaticamente. Para dar contexto a uma criatura, passe explicitamente o que ela pode saber, por exemplo como lugares `PROVIDED` na sua memória.
+
+### Agendamento
+
+`agent.engage(ticks)` marca um agente como engajado (combate, perseguição): ele usa o intervalo próximo mesmo sem jogadores no alcance e fica fora da degradação. Depois de 20 ticks consecutivos com atraso, agentes distantes e não engajados passam a usar o dobro do intervalo distante; a degradação termina após 40 ticks sem atraso. A fila continua ordenada pelo instante devido, então nenhum agente deixa de ser atendido. `Observatory.metrics()` informa decisões concluídas, passos de movimento, despertares atendidos, atendimentos atrasados, atraso máximo, histograma de atraso, ticks degradados e agentes engajados. `stats().callbacks()` continua contando decisões e passos de movimento juntos. O orçamento padrão (2.000 µs, 256 callbacks) é um prazo cooperativo entre callbacks, não um limite de tempo real.

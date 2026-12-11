@@ -1,0 +1,3 @@
+OBS_VISION PASS acquisition occlusion filter reacquisition hiddenChecks=35
+OBS_EXAMPLES PASS shelter companion patrol vanilla-move-preemption detach
+OBS_ADAPTIVE_EXAMPLES PASS territorial(patrol,investigate,den) hostile(sound) boss(approach,engaged) profile(two-gap pass, one-gap UNREACHABLE) bossKeys=2

@@ -133,10 +133,11 @@ public final class AdaptiveExamples {
                 estimate.position().distanceTo(Vec3.atCenterOf(center)) <= radius + 4 ? estimate.confidence() : -1, 0.1);
         var investigate = Tactics.investigate(Tactics.lead(intruder), new Tactics.Search(1.1, 4, 3, 60, 600, 0.05));
         var home = Tactics.guard(agent -> den, 2, 1.0);
-        Cognition.Action<Observatory.Agent> program = Cognition.selector(List.of(
-                Cognition.when(agent -> agent.healthFraction() < 0.4, home),
-                Cognition.when(agent -> intruder.apply(agent) != null, investigate),
-                patrol));
+        // priority (not selector) so a wounded creature abandons patrol or investigation at once.
+        Cognition.Action<Observatory.Agent> program = Cognition.priority(List.of(
+                Cognition.branch(agent -> agent.healthFraction() < 0.4, home),
+                Cognition.branch(agent -> intruder.apply(agent) != null, investigate),
+                Cognition.branch(agent -> true, patrol)));
         var agent = api(mob).attach(mob, id("territorial"), Observatory.Settings.STANDARD, program);
         agent.memory().remember(SpatialMemory.Kind.SAFE, mob.level().dimension(), den, SpatialMemory.Source.PROVIDED, 1,
                 agent.now(), SpatialMemory.MAX_LIFETIME);
@@ -159,9 +160,9 @@ public final class AdaptiveExamples {
                 Tactics.learned("charge", agent -> 1.0, animated("charge", Tactics.pursue(target, Tactics.Pursuit.DEFAULT))),
                 Tactics.learned("flank", agent -> 0.8, animated("walk", Tactics.flank(where, agent -> agent.squad(squad), 6, 1.1))),
                 Tactics.learned("ranged", agent -> 0.7, animated("aim", Tactics.keepDistance(where, 8, 14, 1.0)))), 0.05);
-        var program = Cognition.selector(List.of(
-                Cognition.when(agent -> agent.healthFraction() < 0.25, animated("retreat", Tactics.retreat(where, 16, 1.3))),
-                Cognition.when(agent -> where.apply(agent) != null, choices)));
+        var program = Cognition.priority(List.of(
+                Cognition.branch(agent -> agent.healthFraction() < 0.25, animated("retreat", Tactics.retreat(where, 16, 1.3))),
+                Cognition.branch(agent -> where.apply(agent) != null, choices)));
         var agent = api(mob).attach(mob, id("boss"), Observatory.Settings.TACTICAL, program);
         agent.visionTargets(ServerPlayer.class, player -> !player.isSpectator());
         agent.engage(1200);

@@ -83,6 +83,11 @@ public final class ExampleSmoke {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void post(ServerTickEvent.Post event) {
+        if (tick > 220) {
+            // The 2.2.0 examples share the server; halt once they have reported.
+            if (AdaptiveSmoke.done()) event.getServer().halt(false);
+            return;
+        }
         if (++tick < 0) return;
         if (tick == 0) {
             for (int x = 0; x <= 16; x++) {
@@ -126,11 +131,11 @@ public final class ExampleSmoke {
             shelter.detach();
             companion.detach();
             patrol.detach();
-            if (Observatory.get(event.getServer()).stats().agents() != 0) {
+            if (Observatory.get(event.getServer()).stats().agents() != (AdaptiveSmoke.done() ? 0 : AdaptiveSmoke.AGENTS)) {
                 throw new AssertionError("Detached examples left managed agents");
             }
             System.out.println("OBS_EXAMPLES PASS shelter companion patrol vanilla-move-preemption detach");
-            event.getServer().halt(false);
+            tick++;
         }
     }
 
