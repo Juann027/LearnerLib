@@ -39,6 +39,21 @@ public final class Evidence {
         }
     }
 
+    /**
+     * How an estimate relates to what the agent perceived (since 2.2.0). OBSERVED is a sighting in
+     * the current tick; PREDICTED extrapolates an older sighting along its velocity; INFERRED comes
+     * from sounds, vibrations or trails; SHARED comes only from group communication.
+     */
+    public enum Knowledge { OBSERVED, PREDICTED, INFERRED, SHARED }
+
+    /**
+     * The agent's best belief about a subject (since 2.2.0), fused from all its live observations.
+     * The position comes from the most recent observation (extrapolated for up to 20 ticks when it
+     * carries a velocity); confidence combines the senses as independent evidence.
+     */
+    public record Estimate(UUID subject, Vec3 position, Vec3 observed, Knowledge knowledge, double confidence,
+                           long tick, int senses) {}
+
     private static final int CAPACITY = 32;
     private record Key(UUID subject, Sense sense) {}
     private final LinkedHashMap<Key, Observation> entries = new LinkedHashMap<>();
@@ -65,6 +80,52 @@ public final class Evidence {
             }
         }
         return best;
+    }
+
+    /** Fused estimate for a subject, or null when nothing about it is live (since 2.2.0). */
+    public Estimate estimate(UUID subject, long now) {
+        Observation newest = null;
+        double doubt = 1;
+        int senses = 0;
+        for (var item : entries.values()) {
+            double confidence = item.subject().equals(subject) ? item.confidence(now) : 0;
+            if (confidence <= 0) {
+                continue;
+            }
+            senses++;
+            doubt *= 1 - confidence;
+            if (newest == null || item.tick() > newest.tick()
+                    || (item.tick() == newest.tick() && item.certainty() > newest.certainty())) {
+                newest = item;
+            }
+        }
+        if (newest == null) {
+            return null;
+        }
+        Knowledge knowledge = switch (newest.sense()) {
+            case VISION -> newest.tick() >= now ? Knowledge.OBSERVED : Knowledge.PREDICTED;
+            case SHARED -> Knowledge.SHARED;
+            default -> Knowledge.INFERRED;
+        };
+        Vec3 position = knowledge == Knowledge.PREDICTED ? newest.predict(now) : newest.position();
+        return new Estimate(subject, position, newest.position(), knowledge, Math.min(1, 1 - doubt), newest.tick(), senses);
+    }
+
+    /** Distinct subjects with live observations, most recent first (since 2.2.0). */
+    public List<UUID> subjects(long now) {
+        var seen = new java.util.LinkedHashSet<UUID>();
+        var items = new java.util.ArrayList<>(entries.values());
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (items.get(i).confidence(now) > 0) {
+                seen.add(items.get(i).subject());
+            }
+        }
+        return List.copyOf(seen);
+    }
+
+    /** Removes everything known about a subject (since 2.2.0). */
+    public void forget(UUID subject) {
+        entries.keySet().removeIf(key -> key.subject().equals(subject));
     }
 
     public List<Observation> snapshot(long now) {

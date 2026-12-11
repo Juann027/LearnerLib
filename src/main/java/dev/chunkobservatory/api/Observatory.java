@@ -31,10 +31,36 @@ public interface Observatory {
         }
     }
     record Stats(int agents, int callbacks, long nanos, long deferredTicks, int queuedRoutes, long rejectedRoutes) {}
+    /**
+     * Scheduler counters since server start (since 2.2.0). {@code decisions} counts completed program
+     * ticks, {@code movementSteps} driver advances; {@code callbacks} in {@link Stats} counts both.
+     * Lateness is measured in ticks between when an agent was due and when it was served.
+     */
+    record Metrics(long decisions, long movementSteps, long wakesServed, long lateServes, long maxLateness,
+                   long degradedTicks, boolean degraded, int engaged, long[] latenessHistogram) {
+        public Metrics {
+            latenessHistogram = latenessHistogram.clone();
+        }
+
+        @Override public long[] latenessHistogram() {
+            return latenessHistogram.clone();
+        }
+    }
+
     record Settings(int nearInterval, int farInterval, int range, boolean vision, boolean signals, boolean persistent) {
         public static final Settings DEFAULT = new Settings(4, 24, 32, true, true, true);
         /** For agents that need frequent decisions even when players are outside sensory range. */
         public static final Settings RESPONSIVE = new Settings(4, 10, 32, true, true, true);
+        /** Ambient creatures (since 2.2.0): slow decisions, short range, no vision scan, no persistence. */
+        public static final Settings AMBIENT = new Settings(10, 80, 16, false, true, false);
+        /** Standard intelligent mobs (since 2.2.0); identical to {@link #DEFAULT}. */
+        public static final Settings STANDARD = DEFAULT;
+        /** Companions that must follow and react quickly even when the owner is out of sight (since 2.2.0). */
+        public static final Settings COMPANION = new Settings(2, 10, 32, true, true, true);
+        /** Tactical combat entities and bosses (since 2.2.0): frequent decisions and a wider sensor range. */
+        public static final Settings TACTICAL = new Settings(2, 8, 40, true, true, true);
+        /** Advanced NPCs with persistent memory and moderate cadence (since 2.2.0). */
+        public static final Settings NPC = new Settings(4, 20, 32, true, true, true);
 
         public Settings {
             if (nearInterval < 1 || farInterval < nearInterval || farInterval > 200 || range < 1 || range > 48) {
@@ -59,6 +85,36 @@ public interface Observatory {
         void detach();
         void publish(ResourceLocation group, Evidence.Observation observation);
         Evidence.Observation shared(ResourceLocation group);
+
+        /**
+         * Bounded spatial and episodic memory of this agent (since 2.2.0), created on first use and
+         * persisted with the agent's evidence when its settings are persistent.
+         */
+        default SpatialMemory memory() {
+            throw new UnsupportedOperationException("Spatial memory is not supported by this agent");
+        }
+
+        /** Decaying outcome statistics of this agent (since 2.2.0), created on first use. */
+        default Adaptation adaptation() {
+            throw new UnsupportedOperationException("Adaptation is not supported by this agent");
+        }
+
+        /**
+         * Joins (or returns this agent's membership of) the squad {@code id} in this agent's level
+         * (since 2.2.0). Returns null when the squad is full. Membership ends on detach.
+         */
+        default Squad.Member squad(ResourceLocation id) {
+            throw new UnsupportedOperationException("Squads are not supported by this agent");
+        }
+
+        /**
+         * Marks this agent as engaged (combat, chase, urgent task) for {@code ticks} ticks (since 2.2.0):
+         * it keeps the near decision interval even without players in range and is exempt from
+         * overload degradation. 0 clears the mark.
+         */
+        default void engage(int ticks) {
+            throw new UnsupportedOperationException("Engagement is not supported by this agent");
+        }
     }
 
     record Route(RouteSearch.Status status, List<BlockPos> nodes) {
@@ -76,4 +132,22 @@ public interface Observatory {
     Limits limits();
     void limits(Limits limits);
     Stats stats();
+
+    /** Scheduler metrics (since 2.2.0). */
+    default Metrics metrics() {
+        throw new UnsupportedOperationException("Metrics are not supported by this runtime");
+    }
+
+    /**
+     * Developer-level decaying chunk activity of all eligible players in {@code level} (since 2.2.0).
+     * This is aggregate telemetry for consumer mods; it is not given to agents automatically.
+     */
+    default ActivityMap field(ServerLevel level) {
+        throw new UnsupportedOperationException("Activity fields are not supported by this runtime");
+    }
+
+    /** The squad {@code id} of {@code level}, created on first use (since 2.2.0). */
+    default Squad squad(ServerLevel level, ResourceLocation id) {
+        throw new UnsupportedOperationException("Squads are not supported by this runtime");
+    }
 }

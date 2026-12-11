@@ -52,6 +52,7 @@ public final class ChunkObservatory {
     private static final Map<MinecraftServer, ObservatoryRuntime> RUNTIMES = new ConcurrentHashMap<>();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int SAVE_INTERVAL = 600;
+    private static final int FIELD_INTERVAL = 20;
     private static final Activity PLACEMENT = new Activity(0, 1, 0);
     private static final Activity BREAK = new Activity(0, 0, 1);
     private final Map<ResourceKey<Level>, String> dimensionNames = new HashMap<>();
@@ -120,6 +121,9 @@ public final class ChunkObservatory {
             if (eligible(player)) {
                 tracker.observe(player.getUUID(), dimension(player.serverLevel()), player.chunkPosition().toLong());
                 runtime.recent.observe(player, player.serverLevel().dimension(), player.chunkPosition().toLong(), worldTick);
+                if (Math.floorMod(runtime.tick + player.getUUID().hashCode(), FIELD_INTERVAL) == 0) {
+                    runtime.presence(player, FIELD_INTERVAL, worldTick);
+                }
             } else {
                 tracker.leave(player.getUUID());
                 runtime.recent.leave(player.getUUID());
@@ -224,7 +228,9 @@ public final class ChunkObservatory {
     private void record(ServerLevel level, ServerPlayer player, BlockPos pos, Activity activity) {
         long chunk = ChunkPos.asLong(pos);
         tracker.add(player.getUUID(), new Chunk(dimension(level), chunk), activity);
-        runtime.recent.edit(player, level.dimension(), chunk, level.getServer().overworld().getGameTime(), activity);
+        long now = level.getServer().overworld().getGameTime();
+        runtime.recent.edit(player, level.dimension(), chunk, now, activity);
+        runtime.edit(level, chunk, player, now);
     }
 
     private void commands(RegisterCommandsEvent event) {

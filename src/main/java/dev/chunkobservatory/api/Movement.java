@@ -29,11 +29,23 @@ public final class Movement {
     public enum Failure { NONE, UNREACHABLE, SEARCH_LIMIT, UNLOADED, OUT_OF_RANGE, UNSUPPORTED_BODY, INVALID_GOAL, STUCK, DOOR }
 
     /**
+     * Route exchange between drivers, such as members of a {@link Squad} (since 2.2.0). A shared
+     * route is never trusted blindly: the receiving driver revalidates every waypoint against its
+     * own body and the current world, and replans when one fails.
+     */
+    public interface RouteShare {
+        /** A recent route from near {@code start} to exactly {@code goal}, or null. */
+        List<BlockPos> find(BlockPos start, BlockPos goal, long now);
+
+        void offer(BlockPos start, BlockPos goal, List<BlockPos> path, long now);
+    }
+
+    /**
      * Counters for one driver (since 2.2.0). Searches include local repairs; {@code repaired} counts
      * repairs that spliced the rest of the old route instead of replanning it from scratch.
      */
     public record Diagnostics(int searches, int repairs, int repaired, int replans, int failures, long expansions,
-                              Failure lastFailure) {}
+                              Failure lastFailure, int reused) {}
 
     /**
      * Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl.
@@ -76,7 +88,8 @@ public final class Movement {
         private double speed;
         private State state = State.IDLE;
         private Failure failure = Failure.NONE;
-        private int searches, repairs, repaired, replans, failures;
+        private int searches, repairs, repaired, replans, failures, reused;
+        private RouteShare share;
         private long expansions;
 
         public Driver(Mob mob) {
@@ -124,6 +137,16 @@ public final class Movement {
             this.penalty = penalty;
         }
 
+        /**
+         * Shares routes with other drivers (since 2.2.0). Before searching, the driver asks for a
+         * recent route to the same goal from an adjacent start; after a successful search it offers
+         * its own. Null disables sharing. Only ground routes of bodies with the same profile should
+         * share a channel.
+         */
+        public void share(RouteShare share) {
+            this.share = share;
+        }
+
         /** Why the last plan failed; NONE after a successful plan (since 2.2.0). */
         public Failure failure() {
             return failure;
@@ -135,7 +158,7 @@ public final class Movement {
         }
 
         public Diagnostics diagnostics() {
-            return new Diagnostics(searches, repairs, repaired, replans, failures, expansions, failure);
+            return new Diagnostics(searches, repairs, repaired, replans, failures, expansions, failure, reused);
         }
 
         /** During active routes the runtime schedules this separately from decision cadence. Each work unit is at most one search pop. */
@@ -204,6 +227,17 @@ public final class Movement {
                 }
                 plannedGoal = goal;
                 origin = start();
+                var known = share == null || mode != RouteSearch.Mode.GROUND ? null : share.find(origin, plannedGoal, now);
+                if (known != null && !known.isEmpty() && usable(known.getFirst())) {
+                    reused++;
+                    consecutiveFailures = 0;
+                    failure = Failure.NONE;
+                    path = known;
+                    model.clear();
+                    state = State.MOVING;
+                    advancePath(level);
+                    return state;
+                }
                 search = beginSearch(origin, plannedGoal, SEARCH_LIMIT);
                 state = State.PLANNING;
             }
@@ -250,6 +284,9 @@ public final class Movement {
                 if (result == RouteSearch.Status.FOUND) {
                     consecutiveFailures = 0;
                     failure = Failure.NONE;
+                    if (share != null && !path.isEmpty() && mode == RouteSearch.Mode.GROUND) {
+                        share.offer(origin, plannedGoal, path, now);
+                    }
                     if (path.isEmpty() && mob.position().distanceToSqr(waypoint(plannedGoal)) >= 0.40) {
                         path = List.of(plannedGoal);
                     }

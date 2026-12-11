@@ -17,14 +17,19 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
+import dev.chunkobservatory.api.ActivityMap;
+import dev.chunkobservatory.api.Adaptation;
 import dev.chunkobservatory.api.Cognition;
 import dev.chunkobservatory.api.Environment;
 import dev.chunkobservatory.api.Evidence;
 import dev.chunkobservatory.api.Movement;
 import dev.chunkobservatory.api.Observatory;
 import dev.chunkobservatory.api.RouteSearch;
+import dev.chunkobservatory.api.SpatialMemory;
 import dev.chunkobservatory.api.SpatialProfile;
+import dev.chunkobservatory.api.Squad;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
@@ -39,6 +45,11 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private static final int SIGNAL_CAPACITY = 256;
     private static final int GROUP_CAPACITY = 256;
     private static final int MAX_AGENTS = 4096;
+    private static final int SQUAD_CAPACITY = 256;
+    private static final int SQUADS_PER_AGENT = 4;
+    /** Consecutive backlogged ticks before far agents are degraded, and clean ticks before recovery. */
+    static final int DEGRADE_AFTER = 20;
+    static final int RECOVER_AFTER = 40;
     private final MinecraftServer server;
     private final ActivityTracker tracker;
     private final BiConsumer<String, Throwable> error;
@@ -51,6 +62,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             java.util.Comparator.comparingLong((Managed agent) -> agent.due).thenComparingLong(agent -> agent.order));
     private final Map<ServerLevel, SignalRing> signals = new IdentityHashMap<>();
     private final Map<Group, Evidence.Observation> groups = new HashMap<>();
+    private final Map<Group, Squad> squads = new HashMap<>();
+    private final Map<ResourceKey<Level>, ActivityField> fields = new HashMap<>();
     private final ThreadPoolExecutor paths = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(16), task -> new Thread(task, "chunk-observatory-path"));
     private Limits limits = new Limits(2_000_000, 256);
@@ -62,6 +75,17 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private boolean backlogged;
     private long rejected;
     private boolean closed;
+    private long decisions;
+    private long movementSteps;
+    private long wakesServed;
+    private long lateServes;
+    private long maxLateness;
+    private long degradedTicks;
+    private final long[] lateness = new long[8];
+    private boolean degraded;
+    private int backlogStreak;
+    private int cleanStreak;
+    private int engaged;
 
     private record Group(ServerLevel level, ResourceLocation id) {}
     private record Signal(UUID subject, Vec3 position, Evidence.Sense sense, int radius, long tick) {}
@@ -115,12 +139,62 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             error.accept("Error detaching Observatory agent " + agent.id, failure);
         } finally {
             agent.movement.stop();
+            agent.leaveSquads();
         }
     }
 
     void unload(ServerLevel level) {
         signals.remove(level);
         groups.keySet().removeIf(key -> key.level() == level);
+        squads.keySet().removeIf(key -> key.level() == level);
+    }
+
+    @Override public ActivityMap field(ServerLevel level) {
+        checkThread();
+        checkLevel(level);
+        return field(level.dimension());
+    }
+
+    private ActivityField field(ResourceKey<Level> dimension) {
+        return fields.computeIfAbsent(dimension, ignored -> new ActivityField(() -> server.overworld().getGameTime()));
+    }
+
+    /** Credits {@code ticks} of presence to the player's chunk. Server thread. */
+    void presence(ServerPlayer player, int ticks, long now) {
+        field(player.serverLevel().dimension()).presence(player.chunkPosition().toLong(), player.getUUID().hashCode(), ticks, now);
+    }
+
+    /** Records a block edit in the player's activity field. Server thread. */
+    void edit(ServerLevel level, long chunk, ServerPlayer player, long now) {
+        field(level.dimension()).edit(chunk, player.getUUID().hashCode(), now);
+    }
+
+    @Override public Squad squad(ServerLevel level, ResourceLocation id) {
+        checkThread();
+        checkLevel(level);
+        return squadFor(level, Objects.requireNonNull(id));
+    }
+
+    private Squad squadFor(ServerLevel level, ResourceLocation id) {
+        var key = new Group(level, id);
+        var squad = squads.get(key);
+        if (squad == null) {
+            if (squads.size() >= SQUAD_CAPACITY) {
+                squads.values().removeIf(Squad::isEmpty);
+                if (squads.size() >= SQUAD_CAPACITY) {
+                    throw new IllegalStateException("Squad capacity reached");
+                }
+            }
+            squad = new Squad(Squad.Settings.DEFAULT);
+            squads.put(key, squad);
+        }
+        return squad;
+    }
+
+    @Override public Metrics metrics() {
+        checkThread();
+        return new Metrics(decisions, movementSteps, wakesServed, lateServes, maxLateness, degradedTicks, degraded,
+                engaged, lateness);
     }
 
     @Override public SpatialProfile recent(UUID player) {
@@ -211,9 +285,11 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
 
     void runTick() {
         callbacks = 0;
+        engaged = 0;
         if (due.isEmpty() || due.first().due > tick) {
             nanos = 0;
             backlogged = false;
+            pressure(false);
             return;
         }
         long start = System.nanoTime();
@@ -226,6 +302,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                 wakes.remove(agent);
                 due.remove(agent);
                 serveWake = false;
+                wakesServed++;
             } else {
                 agent = due.pollFirst();
                 if (agent.nextDecision <= tick) {
@@ -234,6 +311,12 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                 serveWake = true;
             }
             callbacks++;
+            long late = tick - agent.due;
+            if (late > 0) {
+                lateServes++;
+                maxLateness = Math.max(maxLateness, late);
+            }
+            lateness[late <= 0 ? 0 : Math.min(7, 64 - Long.numberOfLeadingZeros(late))]++;
             if (!agent.mob.isAlive() || agent.level != agent.mob.level()) {
                 detach(agent.mob);
                 continue;
@@ -242,11 +325,18 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                 if (tick >= agent.nextDecision) {
                     agent.nextDecision = Long.MAX_VALUE;
                     agent.near = agent.update();
-                    long interval = agent.near ? agent.settings.nearInterval() : agent.settings.farInterval();
+                    decisions++;
+                    boolean urgent = agent.engagedUntil > tick;
+                    if (urgent) {
+                        engaged++;
+                    }
+                    long interval = agent.near || urgent ? agent.settings.nearInterval()
+                            : agent.settings.farInterval() * (degraded ? 2L : 1L);
                     agent.nextDecision = Math.min(agent.nextDecision, tick + interval);
                 }
                 if (agents.get(agent.mob) == agent) {
                     var state = agent.movement.advance(agent.level, !backlogged ? 12 : 4);
+                    movementSteps++;
                     boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
                     long nextMovement = tick + (backlogged ? 2 : 1);
                     schedule(agent, active ? Math.min(agent.nextDecision, nextMovement) : agent.nextDecision);
@@ -260,6 +350,31 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         backlogged = !due.isEmpty() && due.first().due <= tick;
         if (backlogged) {
             deferred++;
+        }
+        pressure(backlogged);
+    }
+
+    /**
+     * Overload degradation: after {@link #DEGRADE_AFTER} consecutive backlogged ticks, agents that
+     * are neither near a player nor engaged use twice their far interval, until the scheduler has
+     * been clean for {@link #RECOVER_AFTER} ticks. Near, engaged and moving agents are unaffected and
+     * the due queue stays ordered by due tick, so every agent is still served (no starvation).
+     */
+    private void pressure(boolean late) {
+        if (late) {
+            cleanStreak = 0;
+            if (++backlogStreak >= DEGRADE_AFTER) {
+                degraded = true;
+            }
+        } else {
+            backlogStreak = 0;
+            if (degraded && ++cleanStreak >= RECOVER_AFTER) {
+                degraded = false;
+                cleanStreak = 0;
+            }
+        }
+        if (degraded) {
+            degradedTicks++;
         }
     }
 
@@ -288,6 +403,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         signals.clear();
         groups.clear();
+        squads.clear();
+        fields.clear();
         for (var pending : paths.shutdownNow()) {
             ((PathTask) pending).result.cancel(false);
         }
@@ -310,7 +427,11 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         long localTick;
         long nextDecision;
         long wakeTick;
+        long engagedUntil;
         boolean near;
+        SpatialMemory memory;
+        Adaptation adaptation;
+        Map<ResourceLocation, Squad.Member> memberships;
         int visionCursor;
         Class<? extends LivingEntity> visionType;
         Predicate<LivingEntity> visionFilter;
@@ -473,6 +594,77 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         @Override public boolean observed(UUID subject) { return subject.equals(seen); }
         @Override public double healthFraction() { return mob.getHealth() / Math.max(1.0, mob.getMaxHealth()); }
         @Override public int light() { return level.getMaxLocalRawBrightness(mob.blockPosition()); }
+
+        @Override public SpatialMemory memory() {
+            checkThread();
+            if (memory == null) {
+                memory = settings.persistent() ? mob.getData(ObservatoryData.MEMORY).places(localTick)
+                        : new SpatialMemory(StoredMemory.PLACES);
+            }
+            return memory;
+        }
+
+        @Override public Adaptation adaptation() {
+            checkThread();
+            if (adaptation == null) {
+                adaptation = settings.persistent() ? mob.getData(ObservatoryData.MEMORY).adaptation()
+                        : new Adaptation(Adaptation.Settings.DEFAULT);
+            }
+            return adaptation;
+        }
+
+        @Override public Squad.Member squad(ResourceLocation group) {
+            checkThread();
+            Objects.requireNonNull(group);
+            if (agents.get(mob) != this) {
+                throw new IllegalStateException("Agent is detached");
+            }
+            if (memberships == null) {
+                memberships = new HashMap<>(4);
+            }
+            var member = memberships.get(group);
+            if (member != null && member.active()) {
+                return member;
+            }
+            memberships.remove(group);
+            if (memberships.size() >= SQUADS_PER_AGENT) {
+                throw new IllegalStateException("Agent squad limit reached");
+            }
+            member = squadFor(level, group).join(mob.getUUID(), mob::position);
+            if (member != null) {
+                memberships.put(group, member);
+            }
+            return member;
+        }
+
+        void leaveSquads() {
+            if (memberships == null) {
+                return;
+            }
+            for (var entry : memberships.entrySet()) {
+                entry.getValue().leave();
+                var key = new Group(level, entry.getKey());
+                var squad = squads.get(key);
+                if (squad != null && squad.isEmpty()) {
+                    squads.remove(key);
+                }
+            }
+            memberships = null;
+        }
+
+        @Override public void engage(int ticks) {
+            checkThread();
+            if (ticks < 0 || ticks > 12_000) {
+                throw new IllegalArgumentException("Engagement must be 0-12000 ticks");
+            }
+            engagedUntil = ticks == 0 ? 0 : tick + ticks;
+            if (ticks > 0 && agents.get(mob) == this && nextDecision > tick + settings.nearInterval()) {
+                nextDecision = tick + settings.nearInterval();
+                if (due > nextDecision) {
+                    schedule(this, nextDecision);
+                }
+            }
+        }
 
         @Override public void wake() {
             checkThread();
