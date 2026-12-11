@@ -104,6 +104,9 @@ public final class GeometryBenchmark {
                 case CLOSED_DOOR -> body == Body.ZOMBIE_OPENER;
                 case LOW_TRAPDOORS -> body == Body.PIG;        // 1.95 tall bodies do not fit under 1.8125 blocks.
                 case ONE_WIDE_GAP -> body == Body.ZOMBIE;      // 1.4 and 1.95 bodies do not fit one block.
+                // The slalom openings are one block wide (2.2.0 correction: the first run expected the
+                // 1.4 spider to pass; vanilla spiders only pass by climbing, which is not modelled).
+                case FENCE_SLALOM -> body != Body.SPIDER;
                 default -> true;
             };
         }

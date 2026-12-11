@@ -68,6 +68,8 @@ public final class Movement {
         private ToIntFunction<BlockPos> penalty;
         private BlockPos goal;
         private BlockPos plannedGoal;
+        /** The goal requested when {@link #plannedGoal} was resolved; they differ for corner-centred bodies. */
+        private BlockPos requestedGoal;
         private RouteSearch.Mode mode;
         private RouteSearch search;
         private List<BlockPos> tail;
@@ -222,10 +224,12 @@ public final class Movement {
                 if (!volume.available(goal.getX(), goal.getZ())) {
                     return fail(Failure.UNLOADED);
                 }
-                if (model.cost(goal.getX(), goal.getY(), goal.getZ()) <= 0) {
+                var resolved = resolveGoal(goal);
+                if (resolved == null) {
                     return fail(Failure.INVALID_GOAL);
                 }
-                plannedGoal = goal;
+                plannedGoal = resolved;
+                requestedGoal = goal;
                 origin = start();
                 var known = share == null || mode != RouteSearch.Mode.GROUND ? null : share.find(origin, plannedGoal, now);
                 if (known != null && !known.isEmpty() && usable(known.getFirst())) {
@@ -339,6 +343,28 @@ public final class Movement {
         }
 
         /** The node the body rests in; a mob in the air above its floor uses the cell below. */
+        /**
+         * The node standing on the goal block. A body spanning an even number of columns is centred on
+         * block corners, so four nodes cover the goal column; the first usable one is chosen, keeping
+         * the order deterministic. Null when none fits.
+         */
+        private BlockPos resolveGoal(BlockPos target) {
+            if (model.cost(target.getX(), target.getY(), target.getZ()) > 0) {
+                return target;
+            }
+            if (model.offset == 0) {
+                return null;
+            }
+            for (int i = 1; i < 4; i++) {
+                int x = target.getX() - (i & 1);
+                int z = target.getZ() - (i >> 1);
+                if (volume.available(x, z) && model.cost(x, target.getY(), z) > 0) {
+                    return new BlockPos(x, target.getY(), z);
+                }
+            }
+            return null;
+        }
+
         private BlockPos start() {
             double offset = model.offset;
             var start = offset == 0 ? mob.blockPosition()
@@ -496,7 +522,7 @@ public final class Movement {
          * the blocked one and keep the remainder of the route. Falls back to a full plan.
          */
         private boolean repair(ServerLevel level) {
-            if (mode != RouteSearch.Mode.GROUND || plannedGoal == null || !goal.equals(plannedGoal)) {
+            if (mode != RouteSearch.Mode.GROUND || plannedGoal == null || !goal.equals(requestedGoal)) {
                 return false;
             }
             // Find the transition that is actually invalid, then rejoin a few nodes past it so the
@@ -585,7 +611,7 @@ public final class Movement {
         }
 
         private State arrivalState() {
-            return goal.equals(plannedGoal) ? State.ARRIVED : State.PLANNING;
+            return plannedGoal != null && goal.equals(requestedGoal) ? State.ARRIVED : State.PLANNING;
         }
 
         public void stop() {

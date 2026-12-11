@@ -14,13 +14,13 @@ Daemon will be stopped at the end of the build
 Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=34873 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
 Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 WARN StatusConsoleListener Advanced terminal features are not available in this environment
-[05:33:54] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
-[05:33:54] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
-[05:33:54] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
-[05:33:54] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
-[05:33:54] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
-[05:33:54] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
-[05:33:54] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+[05:45:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
+[05:45:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
+[05:45:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
+[05:45:59] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[05:45:59] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[05:45:59] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[05:45:59] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
      Mod List:
 		Name Version (Mod Id)
 
@@ -28,21 +28,19 @@ WARN StatusConsoleListener Advanced terminal features are not available in this 
 		LearnerLib 2.1.7 (chunkobservatory)
 		Minecraft 1.21.1 (minecraft)
 		NeoForge 21.1.267 (neoforge)
-[05:33:54] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
-[05:33:54] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
-[05:33:54] [main/WARN] [mixin/]: Reference map 'azurecortex.refmap.json' for azurecortex.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
-[05:33:55] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
-[05:33:59] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
-[05:33:59] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
-[05:33:59] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
-[05:33:59] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
-[05:33:59] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
-[05:33:59] [modloading-worker-0/INFO] [azurecortex/]: AzureCortex framework initialized (debug diagnostics: false, pathfinding debug: false)
-[05:33:59] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
-[05:33:59] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
-[05:33:59] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/LearnerLib/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
-[05:33:59] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/LearnerLib/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
-[05:33:59] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+[05:46:00] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[05:46:00] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
+[05:46:00] [main/WARN] [mixin/]: Reference map 'azurecortex.refmap.json' for azurecortex.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[05:46:00] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[05:46:05] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[05:46:05] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[05:46:05] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[05:46:05] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[05:46:05] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[05:46:05] [modloading-worker-0/INFO] [azurecortex/]: AzureCortex framework initialized (debug diagnostics: false, pathfinding debug: false)
+[05:46:05] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
+[05:46:05] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[05:46:05] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
 com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from https://api.minecraftservices.com/publickeys due to api.minecraftservices.com
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:108) ~[authlib-6.0.54.jar%2377!/:?] {}
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:57) ~[authlib-6.0.54.jar%2377!/:?] {}
@@ -75,63 +73,77 @@ Caused by: java.net.UnknownHostException: api.minecraftservices.com
 	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getResponseCode(HttpsURLConnectionImpl.java:307) ~[?:?] {}
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:84) ~[authlib-6.0.54.jar%2377!/:?] {}
 	... 9 more
-[05:34:00] [main/INFO] [minecraft/Main]: No existing world data, creating new world
-[05:34:00] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
-[05:34:00] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
-[05:34:00] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
-[05:34:00] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
-[05:34:00] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
-[05:34:00] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
-[05:34:00] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
-[05:34:01] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
-[05:34:01] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
-[05:34:01] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
-[05:34:01] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
-[05:34:01] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
-[05:34:01] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
-[05:34:01] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
-[05:34:01] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
-[05:34:01] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
-[05:34:01] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 141 ms
-[05:34:01] [Server thread/INFO] [minecraft/DedicatedServer]: Done (0.608s)! For help, type "help"
-[05:34:01] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
-[05:34:01] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[05:46:06] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
+[05:46:06] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
+[05:46:06] [main/INFO] [minecraft/Main]: No existing world data, creating new world
+[05:46:06] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[05:46:07] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
+[05:46:07] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
+[05:46:07] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
+[05:46:07] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[05:46:07] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[05:46:07] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[05:46:07] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
+[05:46:07] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[05:46:07] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[05:46:07] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[05:46:07] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[05:46:07] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[05:46:07] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[05:46:08] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[05:46:08] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[05:46:08] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 181 ms
+[05:46:08] [Server thread/INFO] [minecraft/DedicatedServer]: Done (0.788s)! For help, type "help"
+[05:46:08] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
+[05:46:08] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
 OBS_NAV_CONFIG incremental=true nodes_per_tick=4
 OBS_NAV course,engine,repeat,arrived,ticks,first_progress_tick,first_within_two_ticks,distance,goal_error,collision_ticks,mspt_mean,mspt_max,adapter_ms,wall_to_lateral_ticks
-OBS_NAV SLAB_DESTINATION,VANILLA,1,true,87,5,80,16.872,0.470,0,1.1008,24.0997,11.9444,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,1,true,88,5,81,16.686,0.563,0,0.6066,2.3274,1.6941,-1
-OBS_NAV SLAB_DESTINATION,OBSERVATORY,1,true,88,6,81,16.816,0.526,0,0.5860,7.4708,13.6203,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,1,true,89,6,82,16.630,0.618,0,0.4979,1.0577,5.9984,-1
-OBS_NAV WET_SLAB,VANILLA,1,true,127,5,120,17.105,0.564,0,0.3513,2.4011,1.3943,-1
-OBS_NAV WET_SLAB_REVERSE,VANILLA,1,false,360,5,0,12.659,16.059,0,0.3794,9.1250,3.0904,-1
-OBS_NAV WET_SLAB,OBSERVATORY,1,false,360,0,0,0.000,17.000,0,0.3382,4.1958,9.1395,-1
-OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,1,false,360,0,0,0.000,17.000,0,0.2226,1.1996,4.2064,-1
-OBS_NAV SLAB_DESTINATION,OBSERVATORY,2,true,88,6,81,16.816,0.526,0,0.2812,0.9116,4.1046,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,2,true,89,6,82,16.630,0.618,0,0.2658,0.6002,3.2889,-1
-OBS_NAV SLAB_DESTINATION,VANILLA,2,true,87,5,80,16.872,0.470,0,0.1927,1.3424,0.9179,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,2,true,88,5,81,16.686,0.563,0,0.2597,1.2792,0.8364,-1
-OBS_NAV WET_SLAB,OBSERVATORY,2,false,360,0,0,0.000,17.000,0,0.2037,3.1457,4.6170,-1
-OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,2,false,360,0,0,0.000,17.000,0,0.2098,4.0638,4.3898,-1
-OBS_NAV WET_SLAB,VANILLA,2,false,360,5,0,12.359,17.047,0,0.1976,1.1089,1.9100,-1
-OBS_NAV WET_SLAB_REVERSE,VANILLA,2,false,360,5,0,8.695,16.048,0,0.1834,0.8133,1.6449,-1
-OBS_NAV SLAB_DESTINATION,VANILLA,3,true,87,5,80,16.872,0.470,0,0.1672,0.8112,0.5287,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,3,true,88,5,81,16.686,0.563,0,0.1954,0.5406,0.3608,-1
-OBS_NAV SLAB_DESTINATION,OBSERVATORY,3,true,88,6,81,16.816,0.526,0,0.2013,0.5196,2.2421,-1
-OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,3,true,89,6,82,16.630,0.618,0,0.1508,0.4398,1.2406,-1
-OBS_NAV WET_SLAB,VANILLA,3,true,127,5,120,17.105,0.564,0,0.1775,0.8165,0.4745,-1
-OBS_NAV WET_SLAB_REVERSE,VANILLA,3,false,360,5,0,12.659,16.059,0,0.1888,1.3416,1.4826,-1
-OBS_NAV WET_SLAB,OBSERVATORY,3,false,360,0,0,0.000,17.000,0,0.1694,0.8281,3.8532,-1
-OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,3,false,360,0,0,0.000,17.000,0,0.1432,2.5767,3.2321,-1
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
-[05:34:51] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+OBS_NAV SLAB_DESTINATION,VANILLA,1,true,87,5,80,16.872,0.470,0,2.1722,80.9147,24.3723,-1
+OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,1,true,88,5,81,16.686,0.563,0,0.8571,2.8096,1.9857,-1
+OBS_NAV SLAB_DESTINATION,OBSERVATORY,1,true,88,6,81,16.816,0.526,0,1.1124,12.9900,22.9208,-1
+OBS_NAV_DIAG SLAB_DESTINATION,OBSERVATORY,1,1,0,0,0,0,17,NONE
+OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,1,true,89,6,82,16.630,0.618,0,0.6330,1.3029,7.2493,-1
+OBS_NAV_DIAG SLAB_DESTINATION_REVERSE,OBSERVATORY,1,1,0,0,0,0,17,NONE
+OBS_NAV WET_SLAB,VANILLA,1,true,127,5,120,17.105,0.564,0,0.5158,2.9337,1.4385,-1
+OBS_NAV WET_SLAB_REVERSE,VANILLA,1,false,360,5,0,12.659,16.059,0,0.6519,10.6265,3.8149,-1
+OBS_NAV WET_SLAB,OBSERVATORY,1,false,360,0,0,0.000,17.000,0,0.5380,5.4207,14.6689,-1
+OBS_NAV_DIAG WET_SLAB,OBSERVATORY,1,6,0,0,0,6,34,UNREACHABLE
+OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,1,false,360,0,0,0.000,17.000,0,0.3978,1.4730,6.6431,-1
+OBS_NAV_DIAG WET_SLAB_REVERSE,OBSERVATORY,1,6,0,0,0,6,37,UNREACHABLE
+OBS_NAV SLAB_DESTINATION,OBSERVATORY,2,true,88,6,81,16.816,0.526,0,0.4785,1.1794,6.7685,-1
+OBS_NAV_DIAG SLAB_DESTINATION,OBSERVATORY,2,1,0,0,0,0,17,NONE
+OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,2,true,89,6,82,16.630,0.618,0,0.4124,0.9616,4.6884,-1
+OBS_NAV_DIAG SLAB_DESTINATION_REVERSE,OBSERVATORY,2,1,0,0,0,0,17,NONE
+OBS_NAV SLAB_DESTINATION,VANILLA,2,true,87,5,80,16.872,0.470,0,0.3285,1.3219,0.8322,-1
+OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,2,true,88,5,81,16.686,0.563,0,0.3075,1.4640,0.7910,-1
+OBS_NAV WET_SLAB,OBSERVATORY,2,false,360,0,0,0.000,17.000,0,0.2843,2.2080,5.7005,-1
+OBS_NAV_DIAG WET_SLAB,OBSERVATORY,2,6,0,0,0,6,66,UNREACHABLE
+OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,2,false,360,0,0,0.000,17.000,0,0.2491,0.9804,4.6809,-1
+OBS_NAV_DIAG WET_SLAB_REVERSE,OBSERVATORY,2,6,0,0,0,6,40,UNREACHABLE
+OBS_NAV WET_SLAB,VANILLA,2,false,360,5,0,12.359,17.047,0,0.3524,1.8818,2.3157,-1
+OBS_NAV WET_SLAB_REVERSE,VANILLA,2,false,360,5,0,8.695,16.048,0,0.3332,1.6207,2.1918,-1
+OBS_NAV SLAB_DESTINATION,VANILLA,3,true,87,5,80,16.872,0.470,0,0.2314,1.2365,0.5680,-1
+OBS_NAV SLAB_DESTINATION_REVERSE,VANILLA,3,true,88,5,81,16.686,0.563,0,0.2447,0.7820,0.4865,-1
+OBS_NAV SLAB_DESTINATION,OBSERVATORY,3,true,88,6,81,16.816,0.526,0,0.3020,0.8111,3.0963,-1
+OBS_NAV_DIAG SLAB_DESTINATION,OBSERVATORY,3,1,0,0,0,0,17,NONE
+OBS_NAV SLAB_DESTINATION_REVERSE,OBSERVATORY,3,true,89,6,82,16.630,0.618,0,0.2790,0.7326,2.1366,-1
+OBS_NAV_DIAG SLAB_DESTINATION_REVERSE,OBSERVATORY,3,1,0,0,0,0,17,NONE
+OBS_NAV WET_SLAB,VANILLA,3,true,127,5,120,17.105,0.564,0,0.2787,0.8593,0.5456,-1
+OBS_NAV WET_SLAB_REVERSE,VANILLA,3,false,360,5,0,12.659,16.059,0,0.3024,2.2480,1.5543,-1
+OBS_NAV WET_SLAB,OBSERVATORY,3,false,360,0,0,0.000,17.000,0,0.2058,0.8078,4.0617,-1
+OBS_NAV_DIAG WET_SLAB,OBSERVATORY,3,6,0,0,0,6,34,UNREACHABLE
+OBS_NAV WET_SLAB_REVERSE,OBSERVATORY,3,false,360,0,0,0.000,17.000,0,0.2835,4.8549,5.5573,-1
+OBS_NAV_DIAG WET_SLAB_REVERSE,OBSERVATORY,3,6,0,0,0,6,37,UNREACHABLE
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[05:46:58] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
 
-BUILD SUCCESSFUL in 1m 3s
+BUILD SUCCESSFUL in 1m 5s
 7 actionable tasks: 1 executed, 6 up-to-date
