@@ -1,25 +1,22 @@
 package dev.chunkobservatory.api;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToIntFunction;
 
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.StairBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.phys.Vec3;
 
 /** Movement helpers for opt-in agents. Call from the owning server thread. */
@@ -28,30 +25,59 @@ public final class Movement {
 
     public enum State { IDLE, PLANNING, MOVING, ARRIVED, BLOCKED }
 
-    /** Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl. */
+    /** Why the last plan or route attempt failed (since 2.2.0). */
+    public enum Failure { NONE, UNREACHABLE, SEARCH_LIMIT, UNLOADED, OUT_OF_RANGE, UNSUPPORTED_BODY, INVALID_GOAL, STUCK, DOOR }
+
+    /**
+     * Counters for one driver (since 2.2.0). Searches include local repairs; {@code repaired} counts
+     * repairs that spliced the rest of the old route instead of replanning it from scratch.
+     */
+    public record Diagnostics(int searches, int repairs, int repaired, int replans, int failures, long expansions,
+                              Failure lastFailure) {}
+
+    /**
+     * Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl.
+     *
+     * <p>Since 2.2.0 ground terrain is evaluated from collision shapes: the body rests on the
+     * highest collision surface under its footprint and every transition sweeps the body box at the
+     * higher surface. Rises above the step height use a jump up to the profile limit; descents are
+     * limited by the profile's safe drop. Unloaded terrain is never treated as passable.
+     */
     public static final class Driver {
+        private static final int SEARCH_LIMIT = 384;
+        private static final int REPAIR_LIMIT = 160;
+        private static final int REPAIR_HORIZON = 12;
+        private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
-        private static final byte STAIR_ALONG_X = 3;
-        private static final byte STAIR_ALONG_Z = 4;
-        private final Long2ByteOpenHashMap samples = new Long2ByteOpenHashMap();
-        private final Long2ByteOpenHashMap sampledColumns = new Long2ByteOpenHashMap();
-        private int bodyRadius = -1;
-        private int bodyHeight;
+        private NavigationProfile profile;
+        private NavigationProfile active;
+        private TerrainModel model;
+        private LevelVolume volume;
+        private ToIntFunction<BlockPos> penalty;
         private BlockPos goal;
         private BlockPos plannedGoal;
         private RouteSearch.Mode mode;
         private RouteSearch search;
+        private List<BlockPos> tail;
         private boolean cardinalRetry;
         private Path swimPath;
         private List<BlockPos> path = List.of();
+        private BlockPos origin;
         private int index;
         private int age;
         private boolean shortcut;
         private int waypointTimeout = 12;
         private long nextPlan;
         private long nextLookahead;
+        private long doorsRefusedUntil;
+        private int consecutiveFailures;
+        private BlockPos failedGoal;
+        private boolean doorRefused;
         private double speed;
         private State state = State.IDLE;
+        private Failure failure = Failure.NONE;
+        private int searches, repairs, repaired, replans, failures;
+        private long expansions;
 
         public Driver(Mob mob) {
             this.mob = Objects.requireNonNull(mob);
@@ -68,10 +94,48 @@ public final class Movement {
                     || (state == State.ARRIVED && !goal.equals(this.goal))) {
                 resetPlan();
                 this.mode = mode;
+                model = null;
                 state = State.PLANNING;
             }
             this.goal = goal.immutable();
             return state;
+        }
+
+        /** Replaces the derived movement profile (since 2.2.0). Null restores the mob-derived profile. */
+        public void profile(NavigationProfile profile) {
+            this.profile = profile;
+            model = null;
+            resetPlan();
+            if (goal != null && state != State.ARRIVED) {
+                state = State.PLANNING;
+            }
+        }
+
+        /** The explicit profile, or null when the driver derives one from the mob (since 2.2.0). */
+        public NavigationProfile profile() {
+            return profile;
+        }
+
+        /**
+         * Optional extra cost per ground cell from 0 to 64, used by the planner only (since 2.2.0).
+         * Runs on the server thread during planning; it must be cheap and must not touch the world.
+         */
+        public void penalty(ToIntFunction<BlockPos> penalty) {
+            this.penalty = penalty;
+        }
+
+        /** Why the last plan failed; NONE after a successful plan (since 2.2.0). */
+        public Failure failure() {
+            return failure;
+        }
+
+        /** The remaining planned waypoints, as an immutable snapshot (since 2.2.0). */
+        public List<BlockPos> remaining() {
+            return index < path.size() ? List.copyOf(path.subList(index, path.size())) : List.of();
+        }
+
+        public Diagnostics diagnostics() {
+            return new Diagnostics(searches, repairs, repaired, replans, failures, expansions, failure);
         }
 
         /** During active routes the runtime schedules this separately from decision cadence. Each work unit is at most one search pop. */
@@ -82,20 +146,38 @@ public final class Movement {
             if (mob.level() != level) {
                 throw new IllegalArgumentException("Movement must advance in the mob's level");
             }
-            float width = mob.getBbWidth();
-            int radius = width <= 0.98F ? 0 : width <= 2.98F ? 1 : 2;
-            int height = Math.max(1, (int) Math.ceil(mob.getBbHeight()));
-            if (radius != bodyRadius || height != bodyHeight) {
-                resetPlan();
-                bodyRadius = radius;
-                bodyHeight = height;
+            try {
+                return step(level, work);
+            } finally {
+                if (volume != null) {
+                    volume.reset();
+                }
             }
-            if (bodyRadius > 1 || bodyHeight > 4) {
-                state = State.BLOCKED;
-                return state;
+        }
+
+        private State step(ServerLevel level, int work) {
+            var body = profile != null ? profile : derived();
+            if (body == null) {
+                resetPlan();
+                return fail(Failure.UNSUPPORTED_BODY);
             }
             long now = level.getGameTime();
-            if (plannedGoal != null && !goal.closerThan(plannedGoal, 4) && now >= nextPlan) {
+            if (failedGoal != null && !goal.closerThan(failedGoal, 4)) {
+                consecutiveFailures = 0;
+                failedGoal = null;
+            }
+            if (doorsRefusedUntil > now && body.doorPermission() != null) {
+                body = body.withDoors(null);
+            }
+            if (model == null || volume == null || volume.level != level || !sameBody(body, active)) {
+                if (model != null) {
+                    resetPlan();
+                }
+                active = body;
+                volume = new LevelVolume(level);
+                model = new TerrainModel(volume, mode, body, mob);
+            }
+            if (plannedGoal != null && tail == null && !goal.closerThan(plannedGoal, 4) && now >= nextPlan) {
                 resetPlan();
             }
             if (index < path.size()) {
@@ -108,30 +190,67 @@ public final class Movement {
                 if (now < nextPlan) {
                     return state;
                 }
-                nextPlan = now + 20;
-                if (!goal.closerThan(mob.blockPosition(), 56) || cell(level, goal) <= 0) {
-                    state = State.BLOCKED;
-                    return state;
+                nextPlan = now + backoff();
+                if (!goal.closerThan(mob.blockPosition(), 56)) {
+                    return fail(Failure.OUT_OF_RANGE);
+                }
+                model.caching(true);
+                model.clear();
+                if (!volume.available(goal.getX(), goal.getZ())) {
+                    return fail(Failure.UNLOADED);
+                }
+                if (model.cost(goal.getX(), goal.getY(), goal.getZ()) <= 0) {
+                    return fail(Failure.INVALID_GOAL);
                 }
                 plannedGoal = goal;
-                search = beginSearch(level);
+                origin = start();
+                search = beginSearch(origin, plannedGoal, SEARCH_LIMIT);
                 state = State.PLANNING;
             }
             int slice = Math.clamp(work, 1, 32);
             var result = search.advance(slice);
-            if (result == RouteSearch.Status.LIMIT && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
+            if (result == RouteSearch.Status.LIMIT && tail == null && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
+                expansions += search.expanded();
                 cardinalRetry = true;
-                clearSamples();
-                search = beginSearch(level);
+                model.clear();
+                search = beginSearch(origin, plannedGoal, SEARCH_LIMIT);
                 return state;
             }
             if (result != RouteSearch.Status.SEARCHING) {
+                expansions += search.expanded();
                 cardinalRetry = false;
-                path = search.path();
+                var found = search.path();
                 search = null;
-                clearSamples();
+                if (tail != null) {
+                    var rest = tail;
+                    tail = null;
+                    if (result == RouteSearch.Status.FOUND) {
+                        repaired++;
+                        var joined = new ArrayList<BlockPos>(found.size() + rest.size());
+                        joined.addAll(found);
+                        joined.addAll(rest);
+                        path = List.copyOf(joined);
+                        index = 0;
+                        age = 0;
+                        model.clear();
+                        state = State.MOVING;
+                        advancePath(level);
+                        return state;
+                    }
+                    // The local detour failed: fall back to a full plan to the real goal.
+                    replans++;
+                    plannedGoal = null;
+                    nextPlan = now;
+                    model.clear();
+                    state = State.PLANNING;
+                    return state;
+                }
+                path = found;
+                model.clear();
                 if (result == RouteSearch.Status.FOUND) {
-                    if (path.isEmpty() && mob.position().distanceToSqr(waypoint(level, plannedGoal)) >= 0.40) {
+                    consecutiveFailures = 0;
+                    failure = Failure.NONE;
+                    if (path.isEmpty() && mob.position().distanceToSqr(waypoint(plannedGoal)) >= 0.40) {
                         path = List.of(plannedGoal);
                     }
                     state = path.isEmpty() ? arrivalState() : State.MOVING;
@@ -139,20 +258,76 @@ public final class Movement {
                         advancePath(level);
                     }
                 } else {
-                    state = State.BLOCKED;
+                    path = List.of();
+                    plannedGoal = null;
+                    fail(result == RouteSearch.Status.LIMIT ? Failure.SEARCH_LIMIT : Failure.UNREACHABLE);
                 }
             }
             return state;
         }
 
-        private RouteSearch beginSearch(ServerLevel level) {
-            var start = mob.blockPosition();
-            if (mode == RouteSearch.Mode.GROUND && bodyRadius == 0) {
-                // RouteSearch does not query terrain at the starting node.
-                sample(level, start);
+        private State fail(Failure reason) {
+            failure = reason;
+            failedGoal = goal;
+            failures++;
+            consecutiveFailures = Math.min(consecutiveFailures + 1, 8);
+            state = State.BLOCKED;
+            return state;
+        }
+
+        /** Replanning after failures waits 20, 40, 80 then 160 ticks, so a hopeless goal stays cheap. */
+        private int backoff() {
+            return 20 << Math.min(3, Math.max(0, consecutiveFailures - 1));
+        }
+
+        /** The mob-derived profile, reusing the previous one while the body is unchanged. */
+        private NavigationProfile derived() {
+            if (!NavigationProfile.supports(mob)) {
+                return null;
             }
-            return new RouteSearch(mode, start, plannedGoal, pos -> sample(level, pos),
-                    (from, to) -> edgeClear(level, from, to, true), 384, true, !cardinalRetry);
+            var last = active;
+            if (last != null && profile == null && last.width() == Math.clamp(mob.getBbWidth(), 0.1, 2.98)
+                    && last.height() == Math.clamp(mob.getBbHeight(), 0.1, 4)
+                    && last.stepHeight() == Math.clamp(mob.maxUpStep(), 0, 1.5)
+                    && last.safeDrop() == Math.clamp(mob.getMaxFallDistance(), 0, 16) && last.doorPermission() == null) {
+                return last;
+            }
+            return NavigationProfile.of(mob);
+        }
+
+        private static boolean sameBody(NavigationProfile a, NavigationProfile b) {
+            return b != null && a.width() == b.width() && a.height() == b.height() && a.stepHeight() == b.stepHeight()
+                    && a.jumpHeight() == b.jumpHeight() && a.canJump() == b.canJump() && a.safeDrop() == b.safeDrop()
+                    && a.doorPermission() == b.doorPermission();
+        }
+
+        /** The node the body rests in; a mob in the air above its floor uses the cell below. */
+        private BlockPos start() {
+            double offset = model.offset;
+            var start = offset == 0 ? mob.blockPosition()
+                    : BlockPos.containing(mob.getX() - offset, mob.getY(), mob.getZ() - offset);
+            if (mode == RouteSearch.Mode.GROUND && Double.isNaN(model.floor(start))) {
+                var below = start.below();
+                double floor = model.floor(below);
+                if (!Double.isNaN(floor) && mob.getY() - floor < 1.3) {
+                    return below;
+                }
+            }
+            return start;
+        }
+
+        private RouteSearch beginSearch(BlockPos from, BlockPos to, int limit) {
+            searches++;
+            var terrain = model;
+            ToIntFunction<BlockPos> cost = penalty == null
+                    ? pos -> terrain.cost(pos.getX(), pos.getY(), pos.getZ())
+                    : pos -> {
+                        int base = terrain.cost(pos.getX(), pos.getY(), pos.getZ());
+                        return base <= 0 ? 0 : Math.min(255, base + Math.clamp(penalty.applyAsInt(pos), 0, 64));
+                    };
+            return new RouteSearch(mode, from, to, cost, terrain::edge, limit, true,
+                    mode == RouteSearch.Mode.GROUND && !cardinalRetry,
+                    mode == RouteSearch.Mode.GROUND ? Math.max(1, active.safeDrop()) : 1);
         }
 
         private void advancePath(ServerLevel level) {
@@ -165,7 +340,7 @@ public final class Movement {
                     state = State.BLOCKED;
                     return;
                 }
-                var nodes = new java.util.ArrayList<Node>(path.size());
+                var nodes = new ArrayList<Node>(path.size());
                 for (var point : path) {
                     var node = new Node(point.getX(), point.getY(), point.getZ());
                     node.type = PathType.WATER;
@@ -179,14 +354,14 @@ public final class Movement {
                 }
                 swimPath = navigation.getPath();
             }
-            if (mob.position().distanceToSqr(waypoint(level, plannedGoal)) < 0.40) {
+            if (mob.position().distanceToSqr(waypoint(plannedGoal)) < 0.40) {
                 State arrived = arrivalState();
                 resetPlan();
                 state = arrived;
                 return;
             }
-            if (navigation.getPath() != swimPath || navigation.isDone()
-                    || cell(level, swimPath.getNextNodePos()) == 0) {
+            model.caching(false);
+            if (navigation.getPath() != swimPath || navigation.isDone() || !usable(swimPath.getNextNodePos())) {
                 resetPlan();
                 state = State.BLOCKED;
                 return;
@@ -195,9 +370,16 @@ public final class Movement {
             state = State.MOVING;
         }
 
+        private boolean usable(BlockPos pos) {
+            return model.cost(pos.getX(), pos.getY(), pos.getZ()) > 0;
+        }
+
         private void follow(ServerLevel level) {
+            // Revalidation reads the current world; planning caches are not reused here.
+            model.caching(false);
+            doorRefused = false;
             BlockPos next = path.get(index);
-            Vec3 target = waypoint(level, next);
+            Vec3 target = waypoint(next);
             if (mob.position().distanceToSqr(target) < 0.40) {
                 index++;
                 age = 0;
@@ -207,7 +389,7 @@ public final class Movement {
                     return;
                 }
                 next = path.get(index);
-                target = waypoint(level, next);
+                target = waypoint(next);
             }
             if (age == 0 && mode == RouteSearch.Mode.GROUND) {
                 shortcut = false;
@@ -218,18 +400,22 @@ public final class Movement {
                     end++;
                 }
                 for (int i = end; i > index; i--) {
-                    if (walkableSegment(level, path.get(i))) {
+                    if (walkableSegment(path.get(i))) {
                         index = i;
                         next = path.get(i);
-                        target = waypoint(level, next);
+                        target = waypoint(next);
                         waypointTimeout += (int) Math.ceil(mob.position().distanceTo(target) * 6);
                         shortcut = true;
                         break;
                     }
                 }
             }
-            boolean clear = shortcut ? walkableSegment(level, next)
-                    : cell(level, next) > 0 && edgeClear(level, mob.blockPosition(), next, false);
+            var previous = index > 0 ? path.get(index - 1) : origin;
+            boolean clear = shortcut ? walkableSegment(next)
+                    : usable(next) && (previous == null || model.edge(previous, next));
+            if (clear && model.doors) {
+                clear = openDoors(level, previous, next);
+            }
             if (clear && shortcut && level.getGameTime() >= nextLookahead) {
                 nextLookahead = level.getGameTime() + 2;
                 // Revalidate the cells immediately after a shortcut as well as its current segment.
@@ -239,56 +425,126 @@ public final class Movement {
                     if (!upcoming.closerThan(mob.blockPosition(), 8)) {
                         break;
                     }
-                    if (cell(level, upcoming) == 0) {
+                    if (!usable(upcoming)) {
                         clear = false;
                         break;
                     }
                 }
             }
-            if (!clear || ++age > waypointTimeout) {
+            if (!clear) {
+                if (!doorRefused && repair(level)) {
+                    return;
+                }
                 resetPlan();
+                replans++;
                 // Start replanning in the current slice when terrain invalidates an active route.
+                nextPlan = level.getGameTime();
+                state = State.PLANNING;
+                return;
+            }
+            if (++age > waypointTimeout) {
+                failure = Failure.STUCK;
+                resetPlan();
+                replans++;
                 // A timed-out waypoint keeps the one-tick pause.
-                nextPlan = level.getGameTime() + (clear ? 1 : 0);
+                nextPlan = level.getGameTime() + 1;
                 state = State.PLANNING;
                 return;
             }
             mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, speed);
         }
 
-        /** Check the swept horizontal footprint, including the floor under every crossed column. */
-        private boolean walkableSegment(ServerLevel level, BlockPos end) {
-            if (mob.blockPosition().getY() != end.getY() || !mob.onGround()
-                    || end.getY() <= level.getMinBuildHeight() || end.getY() + bodyHeight > level.getMaxBuildHeight()) {
+        /**
+         * Local repair: plan a short detour from the mob to the first still-usable waypoint beyond
+         * the blocked one and keep the remainder of the route. Falls back to a full plan.
+         */
+        private boolean repair(ServerLevel level) {
+            if (mode != RouteSearch.Mode.GROUND || plannedGoal == null || !goal.equals(plannedGoal)) {
                 return false;
             }
-            double x = mob.getX(), z = mob.getZ();
-            double dx = end.getX() + 0.5 - x, dz = end.getZ() + 0.5 - z;
-            if (Math.abs(dx) > 5 || Math.abs(dz) > 5) {
-                return false;
-            }
-            double radius = mob.getBbWidth() / 2.0;
-            int minX = (int) Math.floor(Math.min(x, x + dx) - radius);
-            int maxX = (int) Math.floor(Math.max(x, x + dx) + radius);
-            int minZ = (int) Math.floor(Math.min(z, z + dz) - radius);
-            int maxZ = (int) Math.floor(Math.max(z, z + dz) + radius);
-            for (int cx = minX; cx <= maxX; cx++) {
-                for (int cz = minZ; cz <= maxZ; cz++) {
-                    // The bounding box already tests the X and Z axes. The normal to
-                    // the segment is the remaining separating axis for the swept box.
-                    double cross = Math.abs(dx * (cz + 0.5 - z) - dz * (cx + 0.5 - x));
-                    if (cross > (radius + 0.5) * (Math.abs(dx) + Math.abs(dz))) {
-                        continue;
-                    }
-                    var column = new BlockPos(cx, end.getY(), cz);
-                    if (!level.getWorldBorder().isWithinBounds(column)
-                            || level.getChunkSource().getChunkNow(cx >> 4, cz >> 4) == null
-                            || !passableColumn(level, column, true, false)) {
-                        return false;
-                    }
+            // Find the transition that is actually invalid, then rejoin a few nodes past it so the
+            // detour can merge smoothly instead of hugging back to the blocked line.
+            int last = path.size() - 1;
+            int blocked = -1;
+            for (int i = index; i <= Math.min(last, index + REPAIR_HORIZON); i++) {
+                var previous = i > 0 ? path.get(i - 1) : origin;
+                if (!usable(path.get(i)) || (previous != null && !model.edge(previous, path.get(i)))) {
+                    blocked = i;
+                    break;
                 }
             }
+            if (blocked < 0) {
+                return false;
+            }
+            int rejoin = -1;
+            for (int i = Math.min(last, blocked + REPAIR_MARGIN); i <= Math.min(last, blocked + REPAIR_HORIZON); i++) {
+                if (usable(path.get(i))) {
+                    rejoin = i;
+                    break;
+                }
+            }
+            if (rejoin < 0) {
+                return false;
+            }
+            var rest = List.copyOf(path.subList(rejoin + 1, path.size()));
+            var target = path.get(rejoin);
+            var keepGoal = plannedGoal;
+            resetPlan();
+            repairs++;
+            plannedGoal = keepGoal;
+            model.caching(true);
+            model.clear();
+            origin = start();
+            tail = rest;
+            search = beginSearch(origin, target, REPAIR_LIMIT);
+            state = State.PLANNING;
             return true;
+        }
+
+        /** Opens permitted closed wooden doors on the next transition; false when one stays closed. */
+        private boolean openDoors(ServerLevel level, BlockPos from, BlockPos to) {
+            if (from == null) {
+                return true;
+            }
+            boolean[] ok = {true};
+            model.doorsOn(from, to, door -> {
+                if (!ok[0]) {
+                    return;
+                }
+                if (!door.closerToCenterThan(mob.position(), 2.5)) {
+                    return; // Still approaching; the door is opened when the mob is next to it.
+                }
+                if (!Environment.setWoodenDoor(level, mob, door, true, active.doorPermission())) {
+                    ok[0] = false;
+                }
+            });
+            doorRefused = !ok[0];
+            if (doorRefused) {
+                // Plan without doors for a while; the next advance rebuilds the terrain model.
+                failure = Failure.DOOR;
+                failures++;
+                doorsRefusedUntil = level.getGameTime() + 200;
+            }
+            return ok[0];
+        }
+
+        /** Check the swept horizontal footprint, including the floor under every crossed column. */
+        private boolean walkableSegment(BlockPos end) {
+            if (mob.blockPosition().getY() != end.getY() || !mob.onGround()
+                    || Math.abs(end.getX() + 0.5 + model.offset - mob.getX()) > 5
+                    || Math.abs(end.getZ() + 0.5 + model.offset - mob.getZ()) > 5) {
+                return false;
+            }
+            double feet = model.floor(end);
+            if (Double.isNaN(feet) || Math.abs(mob.getY() - feet) > 0.01) {
+                return false;
+            }
+            double half = model.halfWidth;
+            double ex = end.getX() + 0.5 + model.offset, ez = end.getZ() + 0.5 + model.offset;
+            return model.bodyClear(Math.min(mob.getX(), ex) - half, feet + TerrainModel.EPSILON,
+                    Math.min(mob.getZ(), ez) - half, Math.max(mob.getX(), ex) + half, feet + model.height,
+                    Math.max(mob.getZ(), ez) + half, true) > 0
+                    && model.segment(mob.getX(), mob.getZ(), end, feet);
         }
 
         private State arrivalState() {
@@ -323,164 +579,76 @@ public final class Movement {
             path = List.of();
             plannedGoal = null;
             search = null;
-            clearSamples();
+            tail = null;
+            origin = null;
+            if (model != null) {
+                model.clear();
+            }
         }
 
         private void halt() {
             mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0);
         }
 
-        private boolean edgeClear(ServerLevel level, BlockPos from, BlockPos to, boolean planning) {
-            if (mode == RouteSearch.Mode.GROUND && bodyRadius == 0
-                    && (!alongStair(level, from, to, planning) || !alongStair(level, to, from, planning))) {
-                return false;
-            }
-            if (!planning && mode == RouteSearch.Mode.GROUND && from.getX() != to.getX() && from.getZ() != to.getZ()) {
-                var sideX = new BlockPos(to.getX(), from.getY(), from.getZ());
-                var sideZ = new BlockPos(from.getX(), from.getY(), to.getZ());
-                if (from.getY() != to.getY()) {
-                    return false;
-                }
-                return cell(level, sideX) > 0 && cell(level, sideZ) > 0;
-            }
-            if (mode != RouteSearch.Mode.GROUND || from.getY() == to.getY()) {
-                return true;
-            }
-            if (from.getY() < to.getY()) {
-                return columnClearance(level, from.atY(to.getY()));
-            }
-            return columnClearance(level, to.atY(from.getY()));
-        }
-
-        private boolean alongStair(ServerLevel level, BlockPos node, BlockPos neighbor, boolean planning) {
-            byte support = planning ? samples.get(node.asLong()) : supportType(level, node);
-            return switch (support) {
-                case STAIR_ALONG_X -> node.getZ() == neighbor.getZ();
-                case STAIR_ALONG_Z -> node.getX() == neighbor.getX();
-                default -> true;
-            };
-        }
-
-        private byte supportType(ServerLevel level, BlockPos node) {
-            var floor = node.below();
-            if (level.hasChunkAt(floor)) {
-                var support = level.getBlockState(floor);
-                if (isStraightStair(support)) {
-                    return support.getValue(StairBlock.FACING).getAxis() == Direction.Axis.X
-                            ? STAIR_ALONG_X : STAIR_ALONG_Z;
-                }
-            }
-            return 2;
-        }
-
-        private int sample(ServerLevel level, BlockPos pos) {
-            long packed = pos.asLong();
-            byte cached = samples.get(packed);
-            if (cached != 0) {
-                return cached == 1 ? 0 : 1;
-            }
-            boolean ground = mode == RouteSearch.Mode.GROUND;
-            if (!volumeClear(level, pos, ground, bodyRadius > 0)) {
-                samples.put(packed, (byte) 1);
-                return 0;
-            }
-            samples.put(packed, ground && bodyRadius == 0 ? supportType(level, pos) : (byte) 2);
-            return 1;
-        }
-
-        private boolean columnClearance(ServerLevel level, BlockPos pos) {
-            return volumeClear(level, pos, false, false);
-        }
-
-        private int cell(ServerLevel level, BlockPos pos) {
-            return volumeClear(level, pos, mode == RouteSearch.Mode.GROUND, false) ? 1 : 0;
-        }
-
-        private boolean volumeClear(ServerLevel level, BlockPos pos, boolean needsFloor, boolean cacheColumns) {
-            if (pos.getY() < level.getMinBuildHeight() + (needsFloor ? 1 : 0)
-                    || pos.getY() + bodyHeight > level.getMaxBuildHeight()) {
-                return false;
-            }
-            for (int dz = -bodyRadius; dz <= bodyRadius; dz++) {
-                for (int dx = -bodyRadius; dx <= bodyRadius; dx++) {
-                    var column = pos.offset(dx, 0, dz);
-                    if (!columnPasses(level, column, needsFloor, cacheColumns)) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
-
-        private boolean columnPasses(ServerLevel level, BlockPos column, boolean needsFloor, boolean cache) {
-            long key = column.asLong();
-            if (cache) {
-                byte known = sampledColumns.get(key);
-                if (known != 0) {
-                    return known == 2;
-                }
-            }
-            boolean passable = level.getWorldBorder().isWithinBounds(column)
-                    && level.getChunkSource().getChunkNow(column.getX() >> 4, column.getZ() >> 4) != null
-                    && passableColumn(level, column, needsFloor, true);
-            if (cache) {
-                sampledColumns.put(key, (byte) (passable ? 2 : 1));
-            }
-            return passable;
-        }
-
-        private void clearSamples() {
-            samples.clear();
-            sampledColumns.clear();
-        }
-
-        private static boolean hasLowerSlab(BlockState block) {
-            return block.getBlock() instanceof SlabBlock && block.getValue(SlabBlock.TYPE) == SlabType.BOTTOM
-                    && block.getFluidState().isEmpty();
-        }
-
-        private static boolean isStraightStair(BlockState block) {
-            return block.getBlock() instanceof StairBlock && block.getValue(StairBlock.HALF) == Half.BOTTOM
-                    && block.getValue(StairBlock.SHAPE) == StairsShape.STRAIGHT && block.getFluidState().isEmpty();
-        }
-
-        private Vec3 waypoint(ServerLevel level, BlockPos pos) {
+        private Vec3 waypoint(BlockPos pos) {
             var center = Vec3.atBottomCenterOf(pos);
-            if (mode == RouteSearch.Mode.GROUND && bodyRadius == 0 && level.hasChunkAt(pos)
-                    && hasLowerSlab(level.getBlockState(pos))) {
-                return center.add(0, 0.5, 0);
+            if (model == null) {
+                return center;
             }
-            return center;
-        }
-
-        private boolean passableColumn(ServerLevel level, BlockPos pos, boolean needsFloor, boolean allowPartialFloor) {
-            var base = level.getBlockState(pos);
-            boolean slabFloor = allowPartialFloor && needsFloor && bodyRadius == 0 && hasLowerSlab(base);
-            int top = slabFloor ? (int) Math.ceil(mob.getBbHeight() + 0.5) : bodyHeight;
-            if (pos.getY() + top > level.getMaxBuildHeight()) {
-                return false;
-            }
-            for (int dy = slabFloor ? 1 : 0; dy < top; dy++) {
-                var check = pos.above(dy);
-                var block = dy == 0 ? base : level.getBlockState(check);
-                var fluid = block.getFluidState();
-                if (!block.getCollisionShape(level, check).isEmpty() || block.is(Blocks.POWDER_SNOW)
-                        || block.is(Blocks.FIRE) || block.is(Blocks.SOUL_FIRE)
-                        || (mode == RouteSearch.Mode.SWIM ? !fluid.is(FluidTags.WATER) : !fluid.isEmpty())) {
-                    return false;
+            double offset = model.offset;
+            double feet = center.y;
+            if (mode == RouteSearch.Mode.GROUND) {
+                double floor = model.floor(pos);
+                if (!Double.isNaN(floor)) {
+                    feet = floor;
                 }
             }
-            if (!needsFloor || slabFloor) {
-                return true;
+            // Bodies spanning an even number of columns travel between cell corners. At the goal they
+            // finish on the requested cell's center when the body fits there.
+            if (offset != 0 && pos.equals(plannedGoal) && model.fits(center.x, feet, center.z)) {
+                return new Vec3(center.x, feet, center.z);
             }
-            var floor = pos.below();
-            var support = level.getBlockState(floor);
-            if (allowPartialFloor && bodyRadius == 0 && isStraightStair(support)) {
-                return true;
-            }
-            return support.isFaceSturdy(level, floor, Direction.UP) && !support.is(Blocks.MAGMA_BLOCK)
-                    && !support.is(Blocks.CAMPFIRE) && !support.is(Blocks.SOUL_CAMPFIRE);
+            return new Vec3(center.x + offset, feet, center.z + offset);
         }
+    }
+
+    /** Loaded-chunk view of a server level for the terrain model. Never loads or generates chunks. */
+    static final class LevelVolume implements TerrainModel.Volume {
+        final ServerLevel level;
+        private LevelChunk chunk;
+        private long chunkKey = Long.MIN_VALUE;
+
+        LevelVolume(ServerLevel level) {
+            this.level = level;
+        }
+
+        /** Forget the cached chunk so no chunk reference survives between ticks. */
+        void reset() {
+            chunk = null;
+            chunkKey = Long.MIN_VALUE;
+        }
+
+        @Override public boolean available(int x, int z) {
+            return level.getWorldBorder().isWithinBounds(x + 0.5, z + 0.5) && chunk(x >> 4, z >> 4) != null;
+        }
+
+        @Override public BlockState state(BlockPos.MutableBlockPos pos) {
+            var loaded = chunk(pos.getX() >> 4, pos.getZ() >> 4);
+            return loaded == null ? Blocks.BEDROCK.defaultBlockState() : loaded.getBlockState(pos);
+        }
+
+        private LevelChunk chunk(int x, int z) {
+            long key = ChunkPos.asLong(x, z);
+            if (key != chunkKey || chunk == null) {
+                chunk = level.getChunkSource().getChunkNow(x, z);
+                chunkKey = key;
+            }
+            return chunk;
+        }
+
+        @Override public BlockGetter getter() { return level; }
+        @Override public int minY() { return level.getMinBuildHeight(); }
+        @Override public int maxY() { return level.getMaxBuildHeight(); }
     }
 
     public static Vec3 steering(Vec3 current, Vec3 desired, double acceleration) {

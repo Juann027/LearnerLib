@@ -379,6 +379,12 @@ public final class NavigationBenchmark {
                     distance, remaining, collisions, totalNanos / (elapsed * 1_000_000.0),
                     peakNanos / 1_000_000.0, issueNanos / 1_000_000.0, lateralDelay);
             if (agent != null) {
+                // 2.2.0 diagnostics: planning work behind the trial (searches include local repairs).
+                var diagnostics = agent.movement().diagnostics();
+                System.out.printf(Locale.ROOT, "OBS_NAV_DIAG %s,%s,%d,%d,%d,%d,%d,%d,%d,%s%n",
+                        run.course().name() + (run.reverse() ? "_REVERSE" : ""), run.engine(), run.repeat(),
+                        diagnostics.searches(), diagnostics.repairs(), diagnostics.repaired(), diagnostics.replans(),
+                        diagnostics.failures(), diagnostics.expansions(), diagnostics.lastFailure());
                 agent.detach();
                 agent = null;
             }

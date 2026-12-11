@@ -55,6 +55,8 @@ public final class RouteSearch {
     private final int limit;
     private final boolean exclusiveGroundLayers;
     private final boolean diagonalGround;
+    private final int maxDrop;
+    private int expanded;
     private final PriorityQueue<Node> frontier = new PriorityQueue<>(
             Comparator.comparingInt(Node::estimate).thenComparing(Comparator.comparingInt(Node::cost).reversed()));
     private final HashMap<BlockPos, Integer> best = new HashMap<>();
@@ -72,6 +74,14 @@ public final class RouteSearch {
 
     RouteSearch(Mode mode, BlockPos start, BlockPos goal, ToIntFunction<BlockPos> terrain,
                 BiPredicate<BlockPos, BlockPos> edgeAllowed, int limit, boolean exclusiveGroundLayers, boolean diagonals) {
+        this(mode, start, goal, terrain, edgeAllowed, limit, exclusiveGroundLayers, diagonals, 1);
+    }
+
+    /** {@code maxDrop} above one lets ground expansion look further down a column for a landing. */
+    RouteSearch(Mode mode, BlockPos start, BlockPos goal, ToIntFunction<BlockPos> terrain,
+                BiPredicate<BlockPos, BlockPos> edgeAllowed, int limit, boolean exclusiveGroundLayers, boolean diagonals,
+                int maxDrop) {
+        this.maxDrop = Math.clamp(maxDrop, 1, 16);
         this.mode = Objects.requireNonNull(mode);
         this.exclusiveGroundLayers = exclusiveGroundLayers;
         this.diagonalGround = diagonals && mode == Mode.GROUND;
@@ -116,6 +126,7 @@ public final class RouteSearch {
     }
 
     private void expand(Node current) {
+        expanded++;
         var pos = current.pos();
         int count = mode == Mode.GROUND ? 4 : 6;
         for (int i = 0; i < count && status == Status.SEARCHING; i++) {
@@ -126,7 +137,15 @@ public final class RouteSearch {
             if (mode == Mode.GROUND && status == Status.SEARCHING && (!exclusiveGroundLayers || !levelEdge)) {
                 boolean upperEdge = offer(current, next.above());
                 if (status == Status.SEARCHING && (!exclusiveGroundLayers || !upperEdge)) {
-                    offer(current, next.below());
+                    boolean landed = offer(current, next.below());
+                    // Deeper landings: the edge rule verifies the whole fall column and the drop limit.
+                    for (int depth = 2; depth <= maxDrop && !landed && status == Status.SEARCHING; depth++) {
+                        var below = next.below(depth);
+                        landed = offer(current, below);
+                        if (!landed && terrain.applyAsInt(below) > 0) {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -170,13 +189,23 @@ public final class RouteSearch {
             if (diagonalGround) {
                 long x = Math.abs((long) pos.getX() - goal.getX());
                 long z = Math.abs((long) pos.getZ() - goal.getZ());
-                long vertical = Math.abs((long) pos.getY() - goal.getY());
-                return (int) Math.min(1_000_000, Math.max(10 * Math.max(x, z) + 4 * Math.min(x, z), 10 * vertical));
+                return (int) Math.min(1_000_000, Math.max(10 * Math.max(x, z) + 4 * Math.min(x, z), 10 * vertical(pos)));
             }
             long horizontal = Math.abs((long) pos.getX() - goal.getX()) + Math.abs((long) pos.getZ() - goal.getZ());
-            return (int) Math.min(1_000_000, Math.max(horizontal, Math.abs((long) pos.getY() - goal.getY())));
+            return (int) Math.min(1_000_000, Math.max(horizontal, vertical(pos)));
         }
         return (int) Math.min(1_000_000, distance(pos, goal));
+    }
+
+    /** Vertical moves remaining; one ground move may descend up to {@code maxDrop} blocks. */
+    private long vertical(BlockPos pos) {
+        long dy = (long) pos.getY() - goal.getY();
+        return dy > 0 ? (dy + maxDrop - 1) / maxDrop : -dy;
+    }
+
+    /** Nodes expanded so far, for diagnostics. */
+    int expanded() {
+        return expanded;
     }
 
     private static long distance(BlockPos a, BlockPos b) {

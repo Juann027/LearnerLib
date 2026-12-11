@@ -1,0 +1,10 @@
+// Terrain geometry and entity matrix (2.2.0). Execute in a disposable flat development world:
+// OBS_GEOMETRY_REPEATS=1 ./gradlew -I benchmarks/geometry.gradle runServer
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/geometry/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}

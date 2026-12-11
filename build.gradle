@@ -18,6 +18,8 @@ repositories {
 }
 
 dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // GeckoLib 4.9.6, NeoForge 1.21.1 variant. The mod never bundles it.
     compileOnly('maven.modrinth:geckolib:k7D9pAsm') { transitive = false }
     if (providers.gradleProperty('withGeckoLib').isPresent()) {
@@ -40,6 +42,12 @@ neoForge {
             sourceSet sourceSets.main
         }
     }
+
+    // JUnit tests that need registries run inside a booted FML environment.
+    unitTest {
+        enable()
+        testedMod = mods.chunkobservatory
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -58,6 +66,12 @@ tasks.register('trackerTest', JavaExec) {
     workingDir layout.buildDirectory
 }
 
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = false }
+}
+
 tasks.named('check') {
     dependsOn trackerTest
 }
+
