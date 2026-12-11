@@ -1,0 +1,171 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37397 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes= -XX:StartFlightRecording=settings=profile,filename=/tmp/claude-0/s/372504654488/scratchpad/jfr-candidate-%p.jfr
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+[0.455s][info][jfr,startup] Started recording 1. No limit specified, using maxsize=250MB as default.
+[0.455s][info][jfr,startup] 
+[0.455s][info][jfr,startup] Use jcmd 14360 JFR.dump name=1 to copy recording data to file.
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :createMinecraftArtifacts UP-TO-DATE
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :downloadAssets UP-TO-DATE
+> Task :writeServerLegacyClasspath UP-TO-DATE
+> Task :prepareServerRun UP-TO-DATE
+
+> Task :runServer
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37397 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes= -XX:StartFlightRecording=settings=profile,filename=/tmp/claude-0/s/372504654488/scratchpad/jfr-candidate-%p.jfr
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+[0.550s][info][jfr,startup] Started recording 1. No limit specified, using maxsize=250MB as default.
+[0.550s][info][jfr,startup] 
+[0.550s][info][jfr,startup] Use jcmd 14509 JFR.dump name=1 to copy recording data to file.
+WARN StatusConsoleListener Advanced terminal features are not available in this environment
+[13:01:57] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
+[13:01:57] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
+[13:01:57] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
+[13:01:57] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[13:01:57] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[13:01:58] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[13:01:58] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		LearnerLib 2.2.0-dev (chunkobservatory)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.267 (neoforge)
+[13:01:58] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
+[13:01:59] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[13:02:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[13:02:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[13:02:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[13:02:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[13:02:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[13:02:06] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
+[13:02:07] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[13:02:07] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from https://api.minecraftservices.com/publickeys due to api.minecraftservices.com
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:108) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:57) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo.fetch(YggdrasilServicesKeyInfo.java:114) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.yggdrasil.YggdrasilServicesKeyInfo$1.run(YggdrasilServicesKeyInfo.java:89) ~[authlib-6.0.54.jar%2377!/:?] {}
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572) ~[?:?] {}
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[?:?] {}
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?] {}
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?] {}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+Caused by: java.net.UnknownHostException: api.minecraftservices.com
+	at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:567) ~[?:?] {}
+	at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:351) ~[?:?] {}
+	at java.base/java.net.Socket.connect(Socket.java:751) ~[?:?] {}
+	at java.base/sun.security.ssl.SSLSocketImpl.connect(SSLSocketImpl.java:304) ~[?:?] {}
+	at java.base/sun.net.NetworkClient.doConnect(NetworkClient.java:178) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:539) ~[?:?] {}
+	at java.base/sun.net.www.http.HttpClient.openServer(HttpClient.java:644) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.<init>(HttpsClient.java:265) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsClient.New(HttpsClient.java:378) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.getNewHttpClient(AbstractDelegateHttpsURLConnection.java:196) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1305) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1146) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1075) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.connect(AbstractDelegateHttpsURLConnection.java:181) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1707) ~[?:?] {}
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1632) ~[?:?] {}
+	at java.base/java.net.HttpURLConnection.getResponseCode(HttpURLConnection.java:531) ~[?:?] {}
+	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getResponseCode(HttpsURLConnectionImpl.java:307) ~[?:?] {}
+	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:84) ~[authlib-6.0.54.jar%2377!/:?] {}
+	... 9 more
+[13:02:07] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
+[13:02:07] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
+[13:02:07] [main/INFO] [minecraft/Main]: No existing world data, creating new world
+[13:02:07] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[13:02:08] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
+[13:02:08] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
+[13:02:09] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
+[13:02:09] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[13:02:09] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[13:02:09] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[13:02:09] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
+[13:02:09] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[13:02:09] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[13:02:09] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[13:02:09] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[13:02:09] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[13:02:09] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[13:02:10] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[13:02:10] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[13:02:10] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 322 ms
+[13:02:10] [Server thread/INFO] [minecraft/DedicatedServer]: Done (1.257s)! For help, type "help"
+[13:02:10] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
+[13:02:10] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+OBS_CHASE waiting for ObservatoryOne and ObservatoryTwo
+[13:02:13] [Server thread/INFO] [minecraft/PlayerList]: ObservatoryOne[/127.0.0.1:52228] logged in with entity id 1 at (7.5, -44.0, -6.5)
+[13:02:13] [Server thread/INFO] [minecraft/MinecraftServer]: ObservatoryOne joined the game
+[13:02:13] [Server thread/INFO] [minecraft/PlayerList]: ObservatoryTwo[/127.0.0.1:52230] logged in with entity id 2 at (2.5, -44.0, 3.5)
+[13:02:13] [Server thread/INFO] [minecraft/MinecraftServer]: ObservatoryTwo joined the game
+OBS_RUNTIME PASS occluded-nearest visible-alternate internal-wake external-wake
+OBS_CHASE count,managed,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,ai_mean_ms,ai_median_ms,ai_p95_ms,ai_p99_ms,callbacks,deferred_ticks,sightings,moving_callbacks,arrived_callbacks,decision_gap_p95_ticks,decision_gap_p99_ticks,agents_with_decision
+OBS_CHASE 10,false,3.4473,2.8974,6.4822,15.3567,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 10,true,2.7050,2.6108,3.6934,4.8148,0.1838,0.1692,0.3844,0.5648,735,0,203,78,418,4,4,10
+OBS_CHASE 50,false,2.5773,2.4970,3.4100,5.7362,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 50,true,3.3421,3.3659,4.1681,4.7903,0.3982,0.3604,0.7595,1.1121,6145,0,1353,1157,1277,4,4,50
+OBS_CHASE 100,false,3.0886,3.0944,3.7688,5.3975,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+[13:02:43] [Server thread/ERROR] [de.ch.ChunkObservatory/]: Error ticking Observatory agent chunkobservatory:chase_benchmark
+java.lang.IndexOutOfBoundsException: Index: 1 Size: 1
+	at java.base/java.util.ImmutableCollections$AbstractImmutableList.outOfBounds(ImmutableCollections.java:340) ~[?:?] {}
+	at java.base/java.util.ImmutableCollections$List12.get(ImmutableCollections.java:592) ~[?:?] {}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.follow(Movement.java:477) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.advancePath(Movement.java:431) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.step(Movement.java:299) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.advance(Movement.java:175) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.ObservatoryRuntime.runTick(ObservatoryRuntime.java:338) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.ChunkObservatory.tick(ChunkObservatory.java:132) ~[%23127!/:?] {re:classloading}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.ConsumerEventHandler.invoke(ConsumerEventHandler.java:27) ~[bus-8.0.5.jar%23106!/:?] {}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.EventBus.post(EventBus.java:360) ~[bus-8.0.5.jar%23106!/:?] {}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.EventBus.post(EventBus.java:328) ~[bus-8.0.5.jar%23106!/:?] {}
+	at TRANSFORMER/neoforge@21.1.267/net.neoforged.neoforge.event.EventHooks.fireServerTickPost(EventHooks.java:1033) ~[neoforge-21.1.267.jar%23126!/:?] {re:classloading}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:943) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:707) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.lambda$spin$2(MinecraftServer.java:267) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+OBS_CHASE 100,true,4.7253,4.4979,6.2083,7.9320,0.5369,0.5001,0.8417,1.0233,13663,1,2963,2805,2025,4,4,100
+OBS_CHASE 250,false,5.6908,5.9256,7.1469,8.4585,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+[13:02:55] [Server thread/ERROR] [de.ch.ChunkObservatory/]: Error ticking Observatory agent chunkobservatory:chase_benchmark
+java.lang.IndexOutOfBoundsException: Index: 1 Size: 1
+	at java.base/java.util.ImmutableCollections$AbstractImmutableList.outOfBounds(ImmutableCollections.java:340) ~[?:?] {}
+	at java.base/java.util.ImmutableCollections$List12.get(ImmutableCollections.java:592) ~[?:?] {}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.follow(Movement.java:477) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.advancePath(Movement.java:431) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.step(Movement.java:299) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.api.Movement$Driver.advance(Movement.java:175) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.ObservatoryRuntime.runTick(ObservatoryRuntime.java:338) ~[%23127!/:?] {re:classloading}
+	at TRANSFORMER/chunkobservatory@2.2.0-dev/dev.chunkobservatory.ChunkObservatory.tick(ChunkObservatory.java:132) ~[%23127!/:?] {re:classloading}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.ConsumerEventHandler.invoke(ConsumerEventHandler.java:27) ~[bus-8.0.5.jar%23106!/:?] {}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.EventBus.post(EventBus.java:360) ~[bus-8.0.5.jar%23106!/:?] {}
+	at MC-BOOTSTRAP/net.neoforged.bus/net.neoforged.bus.EventBus.post(EventBus.java:328) ~[bus-8.0.5.jar%23106!/:?] {}
+	at TRANSFORMER/neoforge@21.1.267/net.neoforged.neoforge.event.EventHooks.fireServerTickPost(EventHooks.java:1033) ~[neoforge-21.1.267.jar%23126!/:?] {re:classloading}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:943) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:707) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at TRANSFORMER/minecraft@1.21.1/net.minecraft.server.MinecraftServer.lambda$spin$2(MinecraftServer.java:267) ~[neoforge-21.1.267.jar%23125!/:?] {re:classloading,pl:accesstransformer:B}
+	at java.base/java.lang.Thread.run(Thread.java:1583) [?:?] {}
+OBS_CHASE 250,true,10.1397,10.2018,12.7618,14.1471,1.5175,1.5386,2.0110,2.1005,38624,37,9244,10447,1522,5,5,250
+OBS_CHASE 500,false,12.0995,11.6215,16.6793,19.3965,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 500,true,14.8822,14.6983,17.8909,24.9334,2.1520,2.0085,2.0472,3.3916,22075,199,12780,9943,41,7,8,500
+[13:03:08] [Server thread/WARN] [minecraft/MinecraftServer]: Can't keep up! Is the server overloaded? Running 1346ms or 80 ticks behind
+OBS_CHASE 1000,false,27.2504,26.5134,36.0003,40.1074,0.0000,0.0000,0.0000,0.0000,0,0,0,0,0,0,0,0
+OBS_CHASE 1000,true,28.4944,25.5463,39.4766,45.0842,2.0987,2.0082,2.0577,2.4583,22867,199,9938,8074,16,11,52,1000
+[13:03:26] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[13:03:26] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[13:03:27] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: ObservatoryTwo lost connection: Server closed
+[13:03:27] [Server thread/INFO] [minecraft/MinecraftServer]: ObservatoryTwo left the game
+[13:03:27] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[13:03:27] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[13:03:28] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+
+BUILD SUCCESSFUL in 1m 42s
+7 actionable tasks: 1 executed, 6 up-to-date

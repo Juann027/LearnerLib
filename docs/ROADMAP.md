@@ -12,6 +12,18 @@ Evidência de residência por sono e retornos sustentados, com redução do peso
 
 O driver emite o próximo waypoint no mesmo callback em que alcança o anterior. A suíte cobre caminhos ponderados, movimento vertical na grade aquática e arestas direcionais. O ensaio de navegação terrestre compara a biblioteca, o vanilla e a ação de navegação do AzureCortex.
 
+## Candidato 2.2.0 (em desenvolvimento)
+
+Navegação por geometria de colisão com perfis por entidade, reparo local e causas de falha. Memória espacial esparsa, aprendizado limitado por resultados, estimativas que separam observação de previsão, primitivas táticas, grupos limitados, interpretações espaciais da telemetria, campo de atividade por chunk e degradação graciosa do agendador. Detalhes em [LEARNERLIB_2_2_0_ARCHITECTURE.md](LEARNERLIB_2_2_0_ARCHITECTURE.md).
+
+## Próximo ciclo sugerido (2.3)
+
+1. Modo de escalada para corpos de aranha e superfícies verticais, com validação física.
+2. Planejamento hierárquico entre regiões para rotas longas, reaproveitando os tiles imutáveis do worker.
+3. Persistência opcional do campo de atividade, com o mesmo spool atômico do armazenamento regional.
+4. Ensaios com cliente gráfico real e com bibliotecas concorrentes nas mesmas arenas de geometria.
+5. Reparo local também para voo e natação.
+
 ## Navegação e controle especializado
 
 Evoluir a amostragem para tiles versionados com invalidação por alteração de bloco. Validar estabilidade de rotas longas antes de adicionar hierarquia entre regiões. Perfis geométricos para entidades grandes, multiparte e rastejantes precisam de envelopes que cubram toda pose e transições. Paredes e teto exigem superfícies direcionais, aderência, gravidade e sincronização. Saltos de vão e escavação exigem validação balística ou política de quebra e autorização do servidor. Steering de multidão merece índice e orçamento próprios.

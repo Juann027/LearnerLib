@@ -85,3 +85,36 @@ Execute `OBS_COMP_SUITE=live ./gradlew -I benchmarks/companion.gradle runServer`
 O alvo é um porco sem IA. No tick 24 ele muda de posição e uma parede passa a bloquear a visão. Um bloco de magma fora da rota representa o perigo entre os ticks 57 e 139. No tick 245, o alvo volta a uma posição visível. Cada mob consulta a linha de visão vanilla, a distância até o perigo e o bloco real no mundo a cada quatro ticks. Os agentes são escalonados em quatro grupos para distribuir o trabalho. As três bibliotecas usam as mesmas regras de retenção da última pista, as mesmas condições de comportamento e o mesmo navegador vanilla. As colisões entre companheiros são desativadas pela equipe da arena.
 
 Uma rodada completa exige as seis transições, a interrupção da investigação e a chegada aos três destinos físicos nas janelas de retirada, investigação retomada e seguimento final. Um p95 de latência igual a −1 indica que mais de 5% dos agentes deixaram de atingir a transição naquela janela. O p95 de trabalho mede percepção, decisão e emissão de rotas pelo adaptador. O p95 do tick total inclui a simulação do mundo. Os dois são tempos de parede medidos no servidor.
+
+## Ensaios da 2.2.0
+
+Todos os ensaios de servidor dedicado podem ser executados com `benchmarks/run-suite.sh <projeto> <script de init> <saída> [VAR=valor ...]`. O script cria um mundo plano novo (semente 215012, `view-distance` 6), roda o servidor até ele encerrar sozinho, guarda o log completo em `<saída>.log` e as linhas `OBS_*` em `<saída>`. Variáveis do próprio script:
+
+| Variável | Efeito |
+|---|---|
+| `SERVER_PORT` | Porta do servidor (padrão 25578). Permite rodar uma segunda árvore ao mesmo tempo. |
+| `KEEP_WORLD=1` | Reaproveita `run/world` (fase de reinício da validação). |
+| `CHASE_CLIENTS=1` | Conecta os dois clientes de protocolo (`benchmarks/chase-clients.cjs`, `minecraft-protocol` 1.68.0 em `NODE_PATH`). |
+| `GRADLE_ARGS` | Argumentos extras do Gradle. |
+
+Para comparar com a 2.1.7, crie uma worktree do commit `ae2e0f1` e passe-a como `<projeto>`, usando o `run-suite.sh` da árvore nova. Os harnesses de perseguição, agendamento e navegação são idênticos nas duas árvores.
+
+### Geometria (`benchmarks/geometry.gradle`)
+
+Percursos: escadas retas, escadas em canto, níveis mistos de escada e laje, superfícies parciais (neve, tapete, alçapão inferior), terreno irregular, quedas de três e cinco blocos, porta aberta, portão aberto e fechado, porta fechada com e sem permissão, alçapões baixos, zigue-zague de cercas e vãos de uma e duas colunas. Cada percurso roda nas quatro direções horizontais com corpos representativos (galinha 0,4; porco 0,9; zumbi 0,6 × 1,95; aranha 1,4 × 0,9; devastador 1,95 × 2,2) nos navegadores vanilla e Observatory. O zumbi também roda como `ZOMBIE_OPENER`, com permissão de abrir portas. Cada linha `OBS_GEOMETRY` traz percurso, corpo, direção, navegador, resultado esperado pela física, chegada, acerto da expectativa (uma recusa correta conta como acerto), ticks, primeiro tick em movimento, distância percorrida, desvio final, ticks de colisão horizontal, buscas, reparos, falhas, última falha e custo do adaptador em ms. A expectativa de cada combinação está em `GeometryBenchmark.Course.traversable`, com o motivo físico comentado. `OBS_GEOMETRY_REPEATS` define as repetições por combinação.
+
+### Validação (`benchmarks/validation.gradle`)
+
+Verificações de servidor dedicado, cada uma com uma linha `OBS_VALIDATION <nome>,<PASS|FAIL>,<detalhe>`: propriedade de threads, saturação da fila de rotas, justiça e sobrecarga do agendador, remoção de entidade, isolamento de chunks não carregados, cancelamento de rota, persistência de memória e adaptação, leitura do formato da 2.1.7 e gravação antes do reinício. A fase `OBS_VALIDATION_PHASE=restart` com `KEEP_WORLD=1` reabre o mesmo mundo e verifica a memória após o reinício.
+
+### Demonstração (`benchmarks/demo.gradle`)
+
+Cinco cenários com entidades vanilla: companheiro, investigador, territorial, hostil tático e grupo cooperativo. Cada marco atingido gera uma linha `OBS_DEMO`, e cada cenário termina com uma linha de resumo. `OBS_DEMO_SCENARIO` escolhe um cenário. `OBS_DEMO_TRACE=1` imprime rastros de posição e diagnóstico. Nenhum cenário teletransporta mobs nem fornece posições que o agente não percebeu.
+
+### Exemplos (`examples/run.gradle`)
+
+`benchmarks/run-suite.sh . examples/run.gradle <saída>` executa a arena dos exemplos 2.1.x (`OBS_EXAMPLES`, `OBS_VISION`) e a dos exemplos 2.2.0 (`OBS_ADAPTIVE_EXAMPLES`).
+
+### Desempenho pareado
+
+Os ensaios de agendamento (`benchmarks/run.gradle`) e de perseguição (`benchmarks/chase.gradle`, com `CHASE_CLIENTS=1`) foram repetidos em ordem ABBA (base, candidato, candidato, base, base, candidato), com a máquina sem outra carga, e uma execução extra de cada lado com JFR (`-XX:StartFlightRecording=settings=profile`) fora das estatísticas. Os dados brutos ficam em `benchmarks/results/2.2.0/perf/`.

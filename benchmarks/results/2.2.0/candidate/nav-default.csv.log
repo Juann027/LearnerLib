@@ -14,13 +14,13 @@ Daemon will be stopped at the end of the build
 Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=37397 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
 Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
 WARN StatusConsoleListener Advanced terminal features are not available in this environment
-[11:51:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
-[11:51:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
-[11:51:59] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
-[11:51:59] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
-[11:51:59] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
-[11:51:59] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
-[11:51:59] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
+[12:25:17] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.267, --fml.neoFormVersion, 20240808.144430, --nogui]
+[12:25:17] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: JVM identified as Ubuntu OpenJDK 64-Bit Server VM 21.0.13.1+2-1-24.04.1-Ubuntu
+[12:25:17] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Ubuntu; OS Linux arch amd64 version 6.18.44-fc-v1523
+[12:25:17] [main/INFO] [ne.ne.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[12:25:17] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/root/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[12:25:17] [main/INFO] [ne.ne.fm.lo.mo.lo.JarInJarDependencyLocator/]: Found 2 dependencies adding them to mods collection
+[12:25:17] [main/INFO] [ne.ne.fm.lo.mo.ModDiscoverer/]: 
      Mod List:
 		Name Version (Mod Id)
 
@@ -28,19 +28,19 @@ WARN StatusConsoleListener Advanced terminal features are not available in this 
 		LearnerLib 2.1.7 (chunkobservatory)
 		Minecraft 1.21.1 (minecraft)
 		NeoForge 21.1.267 (neoforge)
-[11:52:00] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
-[11:52:00] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
-[11:52:00] [main/WARN] [mixin/]: Reference map 'azurecortex.refmap.json' for azurecortex.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
-[11:52:01] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
-[11:52:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
-[11:52:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
-[11:52:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
-[11:52:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
-[11:52:06] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
-[11:52:06] [modloading-worker-0/INFO] [azurecortex/]: AzureCortex framework initialized (debug diagnostics: false, pathfinding debug: false)
-[11:52:06] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
-[11:52:07] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
-[11:52:07] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
+[12:25:18] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[12:25:18] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
+[12:25:18] [main/WARN] [mixin/]: Reference map 'azurecortex.refmap.json' for azurecortex.neoforge.mixins.json could not be read. If this is a development environment you can ignore this message
+[12:25:19] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[12:25:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[12:25:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[12:25:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[12:25:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[12:25:26] [main/WARN] [minecraft/Commands]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[12:25:26] [modloading-worker-0/INFO] [azurecortex/]: AzureCortex framework initialized (debug diagnostics: false, pathfinding debug: false)
+[12:25:26] [modloading-worker-0/INFO] [ne.ne.ne.co.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.267, for MC 1.21.1
+[12:25:26] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[12:25:26] [Yggdrasil Key Fetcher/ERROR] [mojang/YggdrasilServicesKeyInfo]: Failed to request yggdrasil public key
 com.mojang.authlib.exceptions.MinecraftClientException: Failed to read from https://api.minecraftservices.com/publickeys due to api.minecraftservices.com
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:108) ~[authlib-6.0.54.jar%2377!/:?] {}
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:57) ~[authlib-6.0.54.jar%2377!/:?] {}
@@ -73,131 +73,131 @@ Caused by: java.net.UnknownHostException: api.minecraftservices.com
 	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getResponseCode(HttpsURLConnectionImpl.java:307) ~[?:?] {}
 	at MC-BOOTSTRAP/authlib@6.0.54/com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:84) ~[authlib-6.0.54.jar%2377!/:?] {}
 	... 9 more
-[11:52:07] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
-[11:52:07] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
-[11:52:08] [main/INFO] [minecraft/Main]: No existing world data, creating new world
-[11:52:08] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
-[11:52:08] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
-[11:52:08] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
-[11:52:09] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
-[11:52:09] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
-[11:52:09] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
-[11:52:09] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
-[11:52:09] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
-[11:52:09] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
-[11:52:09] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
-[11:52:09] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
-[11:52:09] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
-[11:52:09] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
-[11:52:09] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
-[11:52:10] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
-[11:52:10] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
-[11:52:10] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 258 ms
-[11:52:10] [Server thread/INFO] [minecraft/DedicatedServer]: Done (1.029s)! For help, type "help"
-[11:52:10] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
-[11:52:10] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[12:25:27] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/assets/.mcassetsroot' uses unexpected schema
+[12:25:27] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/user/cand-snap/build/moddev/artifacts/neoforge-21.1.267.jar%23125!/data/.mcassetsroot' uses unexpected schema
+[12:25:27] [main/INFO] [minecraft/Main]: No existing world data, creating new world
+[12:25:27] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[12:25:28] [main/INFO] [minecraft/RecipeManager]: Loaded 1290 recipes
+[12:25:28] [main/INFO] [minecraft/AdvancementTree]: Loaded 1399 advancements
+[12:25:28] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.21.1
+[12:25:28] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[12:25:28] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[12:25:28] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[12:25:29] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25578
+[12:25:29] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[12:25:29] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[12:25:29] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[12:25:29] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[12:25:29] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[12:25:29] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[12:25:30] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[12:25:30] [worldgen/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 2%
+[12:25:30] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 367 ms
+[12:25:30] [Server thread/INFO] [minecraft/DedicatedServer]: Done (1.414s)! For help, type "help"
+[12:25:30] [Server thread/INFO] [ne.ne.ne.ga.GameTestHooks/]: Enabled Gametest Namespaces: []
+[12:25:30] [Server thread/INFO] [ne.ne.ne.se.pe.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
 OBS_NAV_CONFIG incremental=true nodes_per_tick=4
 OBS_NAV course,engine,repeat,arrived,ticks,first_progress_tick,first_within_two_ticks,distance,goal_error,collision_ticks,mspt_mean,mspt_max,adapter_ms,wall_to_lateral_ticks
-OBS_NAV STRAIGHT,VANILLA,1,true,87,5,80,16.530,0.470,0,2.0420,48.0437,27.2293,-1
-OBS_NAV STRAIGHT,OBSERVATORY,1,true,88,6,81,16.474,0.526,0,1.2687,9.1212,20.1040,-1
+OBS_NAV STRAIGHT,VANILLA,1,true,87,5,80,16.530,0.470,0,4.2515,111.7259,60.1046,-1
+OBS_NAV STRAIGHT,OBSERVATORY,1,true,88,6,81,16.474,0.526,0,1.9074,17.1160,31.7821,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY,1,1,0,0,0,0,17,NONE
-OBS_NAV STRAIGHT,AZURECORTEX,1,false,360,8,0,14.953,2.047,0,0.8872,12.3051,31.1117,-1
-OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,1,true,91,9,84,16.474,0.526,0,0.6814,3.9661,7.6339,-1
+OBS_NAV STRAIGHT,AZURECORTEX,1,false,360,8,0,14.953,2.047,0,1.0959,12.2428,36.0489,-1
+OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,1,true,91,9,84,16.474,0.526,0,1.1003,5.5163,10.8724,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY_DEFAULT,1,1,0,0,0,0,17,NONE
-OBS_NAV WALL,VANILLA,1,true,103,5,96,18.467,0.530,6,0.8272,5.5046,2.4338,-1
-OBS_NAV WALL,OBSERVATORY,1,true,105,9,97,18.237,0.442,6,0.8569,1.4174,14.6365,-1
+OBS_NAV WALL,VANILLA,1,true,103,5,96,18.467,0.530,6,1.0612,4.7738,4.0406,-1
+OBS_NAV WALL,OBSERVATORY,1,true,105,9,97,18.237,0.442,6,1.1424,1.9571,17.8100,-1
 OBS_NAV_DIAG WALL,OBSERVATORY,1,1,0,0,0,0,45,NONE
-OBS_NAV WALL,AZURECORTEX,1,false,360,28,0,16.741,2.251,4,0.6305,5.4630,13.8619,-1
-OBS_NAV WALL,OBSERVATORY_DEFAULT,1,true,108,12,100,18.237,0.442,6,0.4480,0.7956,6.5654,-1
+OBS_NAV WALL,AZURECORTEX,1,false,360,28,0,16.741,2.251,4,0.9542,7.6687,19.1669,-1
+OBS_NAV WALL,OBSERVATORY_DEFAULT,1,true,106,10,98,18.237,0.442,6,0.8104,1.5542,10.9620,-1
 OBS_NAV_DIAG WALL,OBSERVATORY_DEFAULT,1,1,0,0,0,0,45,NONE
-OBS_NAV STEP,VANILLA,1,true,96,5,89,17.908,0.463,2,0.4382,2.1297,1.6644,-1
-OBS_NAV STEP,OBSERVATORY,1,true,98,6,91,17.929,0.481,3,0.4768,1.5761,6.3036,-1
-OBS_NAV_DIAG STEP,OBSERVATORY,1,2,0,0,1,0,27,NONE
-OBS_NAV STEP,AZURECORTEX,1,false,360,8,0,16.230,2.178,3,0.4113,1.5231,9.9660,-1
-OBS_NAV STEP,OBSERVATORY_DEFAULT,1,true,99,7,92,17.929,0.481,3,0.4223,1.4461,3.4367,-1
-OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,1,2,0,0,1,0,27,NONE
-OBS_NAV NEW_WALL,VANILLA,1,true,110,5,103,20.088,0.530,5,0.4438,1.6720,0.6870,23
-OBS_NAV NEW_WALL,OBSERVATORY,1,true,106,6,99,18.398,0.583,6,0.4163,0.8831,5.1787,9
+OBS_NAV STEP,VANILLA,1,true,96,5,89,17.908,0.463,2,0.8431,7.7785,2.8358,-1
+OBS_NAV STEP,OBSERVATORY,1,true,98,6,91,17.929,0.481,3,0.7159,1.1950,9.3572,-1
+OBS_NAV_DIAG STEP,OBSERVATORY,1,2,0,0,1,0,26,NONE
+OBS_NAV STEP,AZURECORTEX,1,false,360,8,0,16.230,2.178,3,0.6791,2.1662,13.9148,-1
+OBS_NAV STEP,OBSERVATORY_DEFAULT,1,true,98,6,91,17.929,0.481,3,0.7255,1.7047,5.9514,-1
+OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,1,2,0,0,1,0,26,NONE
+OBS_NAV NEW_WALL,VANILLA,1,true,110,5,103,20.088,0.530,5,0.7575,2.2365,0.9093,23
+OBS_NAV NEW_WALL,OBSERVATORY,1,true,106,6,99,18.398,0.583,6,0.6017,1.4554,7.3258,9
 OBS_NAV_DIAG NEW_WALL,OBSERVATORY,1,2,1,1,0,0,54,NONE
-OBS_NAV NEW_WALL,AZURECORTEX,1,false,360,8,0,18.015,2.252,4,0.3709,1.2513,8.5284,23
-OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,1,true,108,8,101,18.335,0.582,6,0.3400,0.6572,3.0697,9
-OBS_NAV_DIAG NEW_WALL,OBSERVATORY_DEFAULT,1,2,1,1,0,0,54,NONE
-OBS_NAV WIDE,VANILLA,1,true,70,4,64,18.708,0.599,0,0.5711,3.7027,1.5024,-1
-OBS_NAV WIDE,OBSERVATORY,1,true,72,8,67,18.308,0.462,0,0.5360,1.4815,4.4392,-1
+OBS_NAV NEW_WALL,AZURECORTEX,1,false,360,8,0,18.015,2.252,4,0.6193,3.1211,12.5433,23
+OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,1,true,109,9,102,18.257,0.582,6,0.6749,3.1955,5.2855,9
+OBS_NAV_DIAG NEW_WALL,OBSERVATORY_DEFAULT,1,2,1,1,0,0,61,NONE
+OBS_NAV WIDE,VANILLA,1,true,70,4,64,18.708,0.599,0,0.8938,5.0934,2.1194,-1
+OBS_NAV WIDE,OBSERVATORY,1,true,72,8,67,18.308,0.462,0,0.8144,1.3766,5.6511,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY,1,1,0,0,0,0,42,NONE
-OBS_NAV WIDE,AZURECORTEX,1,false,360,31,93,19.135,2.091,0,0.4759,3.0847,20.0986,-1
-OBS_NAV WIDE,OBSERVATORY_DEFAULT,1,true,72,8,67,18.308,0.462,0,0.4452,1.7116,3.0525,-1
+OBS_NAV WIDE,AZURECORTEX,1,false,360,31,93,19.135,2.091,0,0.7893,6.6264,34.5191,-1
+OBS_NAV WIDE,OBSERVATORY_DEFAULT,1,true,75,11,70,18.308,0.462,0,0.7954,1.4802,5.3698,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY_DEFAULT,1,1,0,0,0,0,42,NONE
-OBS_NAV STRAIGHT,OBSERVATORY,2,true,88,6,81,16.474,0.526,0,0.4223,2.3555,2.4715,-1
+OBS_NAV STRAIGHT,OBSERVATORY,2,true,88,6,81,16.474,0.526,0,0.6988,1.2891,5.0362,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY,2,1,0,0,0,0,17,NONE
-OBS_NAV STRAIGHT,AZURECORTEX,2,false,360,8,0,14.953,2.047,0,0.3460,1.1524,9.1995,-1
-OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,2,true,89,7,82,16.474,0.526,0,0.3764,0.7131,2.2542,-1
+OBS_NAV STRAIGHT,AZURECORTEX,2,false,360,8,0,14.953,2.047,0,0.5747,1.4449,12.4129,-1
+OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,2,true,89,7,82,16.474,0.526,0,0.5322,0.9440,3.3812,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY_DEFAULT,2,1,0,0,0,0,17,NONE
-OBS_NAV STRAIGHT,VANILLA,2,true,87,5,80,16.530,0.470,0,0.3399,1.2617,0.7429,-1
-OBS_NAV WALL,OBSERVATORY,2,true,105,9,97,18.237,0.442,6,0.4008,0.7861,3.5277,-1
+OBS_NAV STRAIGHT,VANILLA,2,true,87,5,80,16.530,0.470,0,0.5681,1.9542,1.2986,-1
+OBS_NAV WALL,OBSERVATORY,2,true,105,9,97,18.237,0.442,6,0.6083,1.0592,5.0914,-1
 OBS_NAV_DIAG WALL,OBSERVATORY,2,1,0,0,0,0,45,NONE
-OBS_NAV WALL,AZURECORTEX,2,false,360,28,0,16.741,2.251,4,0.3254,1.5530,8.8696,-1
-OBS_NAV WALL,OBSERVATORY_DEFAULT,2,true,107,11,99,18.237,0.442,6,0.3665,0.7795,2.7023,-1
+OBS_NAV WALL,AZURECORTEX,2,false,360,28,0,16.741,2.251,4,0.6136,2.7326,13.7150,-1
+OBS_NAV WALL,OBSERVATORY_DEFAULT,2,true,107,11,99,18.237,0.442,6,0.7036,2.5697,4.8576,-1
 OBS_NAV_DIAG WALL,OBSERVATORY_DEFAULT,2,1,0,0,0,0,45,NONE
-OBS_NAV WALL,VANILLA,2,true,103,5,96,18.467,0.530,6,0.3900,2.4675,1.0162,-1
-OBS_NAV STEP,OBSERVATORY,2,true,98,6,91,17.929,0.481,3,0.3463,2.0931,2.7443,-1
-OBS_NAV_DIAG STEP,OBSERVATORY,2,2,0,0,1,0,27,NONE
-OBS_NAV STEP,AZURECORTEX,2,false,360,8,0,16.230,2.178,3,0.2781,0.8963,7.2087,-1
-OBS_NAV STEP,OBSERVATORY_DEFAULT,2,true,100,8,93,17.929,0.481,3,0.3254,1.6100,2.3074,-1
-OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,2,2,0,0,1,0,27,NONE
-OBS_NAV STEP,VANILLA,2,true,96,5,89,17.908,0.463,2,0.3252,1.9890,0.6644,-1
-OBS_NAV NEW_WALL,OBSERVATORY,2,true,106,6,99,18.398,0.583,6,0.3462,0.9738,3.2864,9
+OBS_NAV WALL,VANILLA,2,true,103,5,96,18.467,0.530,6,0.7504,7.4894,1.2472,-1
+OBS_NAV STEP,OBSERVATORY,2,true,98,6,91,17.929,0.481,3,0.6992,2.4289,5.4151,-1
+OBS_NAV_DIAG STEP,OBSERVATORY,2,2,0,0,1,0,26,NONE
+OBS_NAV STEP,AZURECORTEX,2,false,360,8,0,16.230,2.178,3,0.5520,2.5824,11.1117,-1
+OBS_NAV STEP,OBSERVATORY_DEFAULT,2,true,100,8,93,17.929,0.481,3,0.6081,1.6216,4.4127,-1
+OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,2,2,0,0,1,0,26,NONE
+OBS_NAV STEP,VANILLA,2,true,96,5,89,17.908,0.463,2,0.6441,4.5595,0.9287,-1
+OBS_NAV NEW_WALL,OBSERVATORY,2,true,106,6,99,18.398,0.583,6,0.5549,1.1694,5.4727,9
 OBS_NAV_DIAG NEW_WALL,OBSERVATORY,2,2,1,1,0,0,54,NONE
-OBS_NAV NEW_WALL,AZURECORTEX,2,false,360,8,0,18.015,2.252,4,0.2866,1.4940,6.5688,23
-OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,2,true,108,8,101,18.335,0.582,6,0.3151,0.6666,3.1517,9
+OBS_NAV NEW_WALL,AZURECORTEX,2,false,360,8,0,18.015,2.252,4,0.4963,3.0183,9.0237,23
+OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,2,true,108,8,101,18.335,0.582,6,0.5438,1.7124,5.1097,9
 OBS_NAV_DIAG NEW_WALL,OBSERVATORY_DEFAULT,2,2,1,1,0,0,54,NONE
-OBS_NAV NEW_WALL,VANILLA,2,true,110,5,103,20.088,0.530,5,0.2955,1.3768,0.7182,23
-OBS_NAV WIDE,OBSERVATORY,2,true,72,8,67,18.308,0.462,0,0.3656,2.9372,2.9279,-1
+OBS_NAV NEW_WALL,VANILLA,2,true,110,5,103,20.088,0.530,5,0.5400,1.8960,1.2426,23
+OBS_NAV WIDE,OBSERVATORY,2,true,72,8,67,18.308,0.462,0,0.6466,3.2884,7.4013,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY,2,1,0,0,0,0,42,NONE
-OBS_NAV WIDE,AZURECORTEX,2,false,360,31,93,19.135,2.091,0,0.3653,20.4765,11.8249,-1
-OBS_NAV WIDE,OBSERVATORY_DEFAULT,2,true,75,11,70,18.308,0.462,0,0.2642,0.4572,2.2694,-1
+OBS_NAV WIDE,AZURECORTEX,2,false,360,31,93,19.135,2.091,0,0.6223,27.6247,20.6329,-1
+OBS_NAV WIDE,OBSERVATORY_DEFAULT,2,true,73,9,68,18.308,0.462,0,0.6073,0.9571,4.3041,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY_DEFAULT,2,1,0,0,0,0,42,NONE
-OBS_NAV WIDE,VANILLA,2,true,70,4,64,18.708,0.599,0,0.3033,1.4153,1.0649,-1
-OBS_NAV STRAIGHT,AZURECORTEX,3,false,360,8,0,14.953,2.047,0,0.2758,0.8045,6.5780,-1
-OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,3,true,89,7,82,16.474,0.526,0,0.2565,1.8023,2.3755,-1
+OBS_NAV WIDE,VANILLA,2,true,70,4,64,18.708,0.599,0,0.5353,1.9809,1.4318,-1
+OBS_NAV STRAIGHT,AZURECORTEX,3,false,360,8,0,14.953,2.047,0,0.4439,1.3744,8.4256,-1
+OBS_NAV STRAIGHT,OBSERVATORY_DEFAULT,3,true,88,6,81,16.474,0.526,0,0.8155,33.3235,4.5691,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY_DEFAULT,3,1,0,0,0,0,17,NONE
-OBS_NAV STRAIGHT,VANILLA,3,true,87,5,80,16.530,0.470,0,0.2294,0.6847,0.4034,-1
-OBS_NAV STRAIGHT,OBSERVATORY,3,true,88,6,81,16.474,0.526,0,0.3266,2.7674,2.5254,-1
+OBS_NAV STRAIGHT,VANILLA,3,true,87,5,80,16.530,0.470,0,0.3960,1.6975,1.1203,-1
+OBS_NAV STRAIGHT,OBSERVATORY,3,true,88,6,81,16.474,0.526,0,0.4406,3.1228,4.0059,-1
 OBS_NAV_DIAG STRAIGHT,OBSERVATORY,3,1,0,0,0,0,17,NONE
-OBS_NAV WALL,AZURECORTEX,3,false,360,28,0,16.741,2.251,4,0.2397,0.8223,7.0325,-1
-OBS_NAV WALL,OBSERVATORY_DEFAULT,3,true,106,10,98,18.237,0.442,6,0.2417,0.4968,2.0194,-1
+OBS_NAV WALL,AZURECORTEX,3,false,360,28,0,16.741,2.251,4,0.3659,1.6916,9.0197,-1
+OBS_NAV WALL,OBSERVATORY_DEFAULT,3,true,107,11,99,18.237,0.442,6,0.3851,0.9659,3.0142,-1
 OBS_NAV_DIAG WALL,OBSERVATORY_DEFAULT,3,1,0,0,0,0,45,NONE
-OBS_NAV WALL,VANILLA,3,true,103,5,96,18.467,0.530,6,0.2686,1.1339,0.6243,-1
-OBS_NAV WALL,OBSERVATORY,3,true,105,9,97,18.237,0.442,6,0.3070,0.7756,3.0021,-1
+OBS_NAV WALL,VANILLA,3,true,103,5,96,18.467,0.530,6,0.3798,1.4943,0.9545,-1
+OBS_NAV WALL,OBSERVATORY,3,true,105,9,97,18.237,0.442,6,0.3714,0.6337,3.7395,-1
 OBS_NAV_DIAG WALL,OBSERVATORY,3,1,0,0,0,0,45,NONE
-OBS_NAV STEP,AZURECORTEX,3,false,360,8,0,16.230,2.178,3,0.2873,2.4255,8.4910,-1
-OBS_NAV STEP,OBSERVATORY_DEFAULT,3,true,101,9,94,17.929,0.481,3,0.3519,0.6709,2.9472,-1
-OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,3,2,0,0,1,0,27,NONE
-OBS_NAV STEP,VANILLA,3,true,96,5,89,17.908,0.463,2,0.3344,0.8901,0.5815,-1
-OBS_NAV STEP,OBSERVATORY,3,true,98,6,91,17.929,0.481,3,0.3414,0.9743,3.4121,-1
-OBS_NAV_DIAG STEP,OBSERVATORY,3,2,0,0,1,0,27,NONE
-OBS_NAV NEW_WALL,AZURECORTEX,3,false,360,8,0,18.015,2.252,4,0.3196,1.3443,6.9562,23
-OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,3,true,108,8,101,18.335,0.582,6,0.3040,2.6339,3.0055,9
+OBS_NAV STEP,AZURECORTEX,3,false,360,8,0,16.230,2.178,3,0.3338,2.0876,8.0318,-1
+OBS_NAV STEP,OBSERVATORY_DEFAULT,3,true,98,6,91,17.929,0.481,3,0.3207,0.7157,2.7587,-1
+OBS_NAV_DIAG STEP,OBSERVATORY_DEFAULT,3,2,0,0,1,0,26,NONE
+OBS_NAV STEP,VANILLA,3,true,96,5,89,17.908,0.463,2,0.2769,0.9660,0.6845,-1
+OBS_NAV STEP,OBSERVATORY,3,true,98,6,91,17.929,0.481,3,0.3259,1.8940,3.0556,-1
+OBS_NAV_DIAG STEP,OBSERVATORY,3,2,0,0,1,0,26,NONE
+OBS_NAV NEW_WALL,AZURECORTEX,3,false,360,8,0,18.015,2.252,4,0.3330,1.8869,7.3491,23
+OBS_NAV NEW_WALL,OBSERVATORY_DEFAULT,3,true,107,7,100,18.335,0.582,6,0.4030,7.7900,3.3038,8
 OBS_NAV_DIAG NEW_WALL,OBSERVATORY_DEFAULT,3,2,1,1,0,0,54,NONE
-OBS_NAV NEW_WALL,VANILLA,3,true,110,5,103,20.088,0.530,5,0.3019,1.0856,0.6572,23
-OBS_NAV NEW_WALL,OBSERVATORY,3,true,106,6,99,18.398,0.583,6,0.3074,1.8289,3.6129,9
+OBS_NAV NEW_WALL,VANILLA,3,true,110,5,103,20.088,0.530,5,0.3568,1.3725,0.9185,23
+OBS_NAV NEW_WALL,OBSERVATORY,3,true,106,6,99,18.398,0.583,6,0.3632,1.6940,4.2470,9
 OBS_NAV_DIAG NEW_WALL,OBSERVATORY,3,2,1,1,0,0,54,NONE
-OBS_NAV WIDE,AZURECORTEX,3,false,360,31,93,19.135,2.091,0,0.3332,11.3546,23.6784,-1
-OBS_NAV WIDE,OBSERVATORY_DEFAULT,3,true,75,11,70,18.308,0.462,0,0.2363,1.1262,1.7779,-1
+OBS_NAV WIDE,AZURECORTEX,3,false,360,31,93,19.135,2.091,0,0.3793,1.6550,14.5237,-1
+OBS_NAV WIDE,OBSERVATORY_DEFAULT,3,true,75,11,70,18.308,0.462,0,0.4114,0.9156,3.4449,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY_DEFAULT,3,1,0,0,0,0,42,NONE
-OBS_NAV WIDE,VANILLA,3,true,70,4,64,18.708,0.599,0,0.2057,0.8745,0.6254,-1
-OBS_NAV WIDE,OBSERVATORY,3,true,72,8,67,18.308,0.462,0,0.2179,0.5134,2.1271,-1
+OBS_NAV WIDE,VANILLA,3,true,70,4,64,18.708,0.599,0,0.3430,1.7218,1.0392,-1
+OBS_NAV WIDE,OBSERVATORY,3,true,72,8,67,18.308,0.462,0,0.4319,1.6184,3.8714,-1
 OBS_NAV_DIAG WIDE,OBSERVATORY,3,1,0,0,0,0,42,NONE
-[11:53:47] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
-[11:53:47] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
-[11:53:47] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
-[11:53:47] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
-[11:53:48] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+[12:27:07] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[12:27:07] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[12:27:07] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[12:27:07] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[12:27:08] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
 
-BUILD SUCCESSFUL in 1m 57s
+BUILD SUCCESSFUL in 2m 2s
 7 actionable tasks: 1 executed, 6 up-to-date

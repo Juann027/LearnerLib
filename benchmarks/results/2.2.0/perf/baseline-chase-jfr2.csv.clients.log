@@ -1,0 +1,26 @@
+ObservatoryTwo entrou
+PartialReadError: Read error for undefined : Missing characters in string, found size is 108271 expected size was 114153
+    at new ExtendableError (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/utils.js:63:13)
+    at new PartialReadError (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/utils.js:70:5)
+    at Object.string (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:107:15)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:891:65)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:893:11)
+    at Object.ArmorTrimMaterial (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:898:9)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:503:55)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:506:15)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:518:13)
+    at Object.SlotComponent (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:720:9)
+ObservatoryOne entrou
+PartialReadError: Read error for undefined : Missing characters in string, found size is 108271 expected size was 114153
+    at new ExtendableError (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/utils.js:63:13)
+    at new PartialReadError (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/utils.js:70:5)
+    at Object.string (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:107:15)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:891:65)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:893:11)
+    at Object.ArmorTrimMaterial (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:898:9)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:503:55)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:506:15)
+    at eval (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:518:13)
+    at Object.SlotComponent (eval at compile (/tmp/claude-0/s/372504654488/scratchpad/node/node_modules/protodef/src/compiler.js:262:12), <anonymous>:720:9)
+ObservatoryOne saiu socketClosed
+ObservatoryTwo saiu socketClosed

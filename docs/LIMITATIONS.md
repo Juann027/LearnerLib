@@ -7,6 +7,7 @@ Lista do que a biblioteca não faz, do que não foi verificado e de onde a docum
 - **Sem escalada.** O driver não escala paredes. Corpos de aranha (1,4 × 0,9) são tratados como terrestres largos: não passam por vãos de um bloco, que aranhas vanilla atravessam escalando.
 - **Sem saltos de vão, natação terrestre mista, escavação ou colocação de blocos.** Rotas que exigem pular buracos horizontais não são planejadas.
 - **Portas:** só portas de madeira (ou que abrem à mão) são abertas, e só com permissão explícita do perfil. Alçapões e portões fechados não são abertos pelo driver. Portões abertos são atravessáveis.
+- **Precisão de chegada de corpos largos:** corpos que ocupam um número par de colunas (largura entre 1 e 2) planejam por quinas de bloco. Quando o corpo não cabe centrado no bloco de destino, param na quina, a cerca de 0,7 bloco do centro (1 das 172 tentativas da suíte de geometria).
 - **Limites de corpo:** até 2,98 blocos de largura e 4 de altura. Entidades multiparte (dragão, criaturas compostas) não são modeladas.
 - **Busca local:** a busca terrestre tem alcance limitado (expansões por tick e janela de busca). Rotas longas entre regiões não têm planejamento hierárquico.
 - **Terreno descarregado** encerra a busca com `UNLOADED` em vez de aproximar. O mob não se aproxima "às cegas".
