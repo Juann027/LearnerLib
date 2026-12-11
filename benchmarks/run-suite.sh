@@ -3,17 +3,17 @@
 # Usage: benchmarks/run-suite.sh <project-dir> <init-script|-> <output-file> [ENV=VALUE ...]
 #   init-script "-" runs the plain server (for example the demonstration suite added with -PdemoSuite).
 # Protocol clients: set CHASE_CLIENTS=1 and NODE_PATH to a directory with minecraft-protocol@1.68.0.
-# Extra Gradle arguments can be passed through GRADLE_ARGS.
+# Extra Gradle arguments can be passed through GRADLE_ARGS. KEEP_WORLD=1 reuses run/world (restart checks).
 set -euo pipefail
 project=$(cd "$1" && pwd)
 init=$2
 output=$3
 shift 3
 cd "$project"
-rm -rf run/world
+if [[ "${KEEP_WORLD:-0}" != "1" ]]; then rm -rf run/world; fi
 mkdir -p run
 echo "eula=true" > run/eula.txt
-cat > run/server.properties <<'EOF'
+cat > run/server.properties <<EOF
 level-type=minecraft\:flat
 generate-structures=false
 online-mode=false
@@ -22,7 +22,7 @@ view-distance=6
 simulation-distance=6
 level-seed=215012
 server-ip=127.0.0.1
-server-port=25578
+server-port=${SERVER_PORT:-25578}
 EOF
 args=(runServer --no-daemon --console=plain ${GRADLE_ARGS:-})
 if [[ "$init" != "-" ]]; then
@@ -36,7 +36,7 @@ if [[ "${CHASE_CLIENTS:-0}" == "1" ]]; then
         grep -q "waiting for ObservatoryOne" "$log" 2>/dev/null && break
         sleep 1
     done
-    node "$(dirname "$0")/chase-clients.cjs" 25578 > "$output.clients.log" 2>&1 &
+    node "$(dirname "$0")/chase-clients.cjs" ${SERVER_PORT:-25578} > "$output.clients.log" 2>&1 &
     clients=$!
 fi
 wait "$server" || true

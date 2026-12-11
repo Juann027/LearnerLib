@@ -1,0 +1,10 @@
+// Dedicated-server validation (2.2.0). Fresh flat world, then OBS_VALIDATION_PHASE=restart on the same world:
+// ./gradlew -I benchmarks/validation.gradle runServer
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/validation/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}
