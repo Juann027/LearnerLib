@@ -62,7 +62,15 @@ public final class Movement {
     public record Counters(long searches, long slices, long polled, long samples, long sampleHits, long found,
                            long failed) {}
 
-    private static long totalSearches, totalSlices, totalPolled, totalFound, totalFailed;
+    private static long totalSearches, totalSlices, totalPolled, totalFound, totalFailed, totalSteered;
+
+    /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
+    public static final int STEER_TICKS = 4;
+
+    /** Ticks in which a deferred driver kept its validated heading; only grows. */
+    public static long steeredTicks() {
+        return totalSteered;
+    }
 
     /** Reads the counters. Call from the server thread that runs the drivers. */
     public static Counters counters() {
@@ -105,6 +113,9 @@ public final class Movement {
         private int waypointTimeout = 12;
         private long nextPlan;
         private long nextLookahead;
+        // Last waypoint target validated by follow() and the tick it was validated, for steer().
+        private Vec3 steerTarget;
+        private long steeredAt;
         private long doorsRefusedUntil;
         private int consecutiveFailures;
         private BlockPos failedGoal;
@@ -582,6 +593,27 @@ public final class Movement {
                 return;
             }
             mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, speed);
+            steerTarget = target;
+            steeredAt = level.getGameTime();
+        }
+
+        /**
+         * Keeps a moving mob heading for the waypoint that the last {@link #advance} validated, for ticks
+         * in which the scheduler's budget deferred this driver (since 2.2.0). Vanilla move controls stop
+         * after one tick without a new target, so a deferred mob would otherwise halt and restart. Reads
+         * no terrain and changes no plan: waypoints, doors, arrival and obstacles are still checked only
+         * in {@code advance}, and a target older than {@link #STEER_TICKS} ticks is not reused.
+         *
+         * @return whether the mob was steered
+         */
+        public boolean steer(long gameTime) {
+            if (state != State.MOVING || steerTarget == null || gameTime == steeredAt
+                    || gameTime - steeredAt > STEER_TICKS) {
+                return false;
+            }
+            mob.getMoveControl().setWantedPosition(steerTarget.x, steerTarget.y, steerTarget.z, speed);
+            totalSteered++;
+            return true;
         }
 
         /**
@@ -692,6 +724,7 @@ public final class Movement {
         }
 
         private void resetPlan() {
+            steerTarget = null;
             if (swimPath != null) {
                 if (mob.getNavigation().getPath() == swimPath) {
                     mob.getNavigation().stop();
@@ -717,6 +750,7 @@ public final class Movement {
         }
 
         private void halt() {
+            steerTarget = null;
             mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0);
         }
 
