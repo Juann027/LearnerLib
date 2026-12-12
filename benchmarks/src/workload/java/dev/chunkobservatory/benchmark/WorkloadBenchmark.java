@@ -170,7 +170,7 @@ public final class WorkloadBenchmark {
         });
     }
 
-    private static BlockPos goal(Pig pig, int index, SplittableRandom random, long now) {
+    private static BlockPos goal(net.minecraft.world.entity.Mob pig, int index, SplittableRandom random, long now) {
         if (MODE.equals("converge")) {
             // Each group of 25 shares one goal that alternates between two points every 160 ticks.
             int group = index / GROUP;
@@ -226,6 +226,11 @@ public final class WorkloadBenchmark {
         maxTick = Math.max(maxTick, elapsed);
         callbacks += stats.callbacks();
         if (index == SAMPLES - 1) {
+            for (Pig pig : mobs) {
+                if (pig.isRemoved()) {
+                    throw new AssertionError("A workload pig was removed during the measurement");
+                }
+            }
             var nav = Movement.counters();
             var runtime = Runtime.getRuntime();
             System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s%n",

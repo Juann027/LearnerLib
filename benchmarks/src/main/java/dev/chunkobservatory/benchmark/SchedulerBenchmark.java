@@ -134,6 +134,11 @@ public final class SchedulerBenchmark {
                 }
             }
         }
+        for (Pig pig : mobs) {
+            if (pig.isRemoved()) {
+                throw new AssertionError("A benchmark pig was removed before the measurement");
+            }
+        }
         phaseTick = 0;
         callbacks = 0;
         deferred = api.stats().deferredTicks();
