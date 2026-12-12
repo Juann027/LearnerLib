@@ -78,6 +78,46 @@ Consequência: novas otimizações do LearnerLib podem tirar no máximo alguns p
 cenário. O ganho grande disponível é de comportamento por custo (mais objetivos cumpridos pelo mesmo
 orçamento), como no item 2, e de evitar trabalho redundante em grupos.
 
+## 4. Efeito total contra a 2.1.7
+
+Compare `48925186480`: base `20e20f2` (2.1.7 com o harness) contra candidato `258dc4d`.
+
+| Cenário | Chegadas | Tempo de IA médio | Buscas de rota | MSPT médio |
+|---|---|---|---|---|
+| wander 500 | 920 → 1786 (+94%) | -23,5% (-25..-22) | -51% | -0,6% |
+| wander 1000 | 885 → 3769 (+326%) | -16,6% (-21..-13) | -54% | +3,6% (-1..+6) |
+| converge 500 | 494 → 916 (+86%) | -22,6% (-25..-18) | -35% | -1,9% |
+| converge 1000 | 581 → 2104 (+264%) | -20,4% (-23..-15) | -58% | +2,8% (-0..+6) |
+
+De 25 a 250 agentes o agendador não entra em atraso; ali o ganho vem só da busca de rotas
+(tempo de IA -8 a -20%, chegadas iguais dentro do ruído).
+
+## 5. Comparação com o `PathNavigation` do vanilla
+
+CI `48925186287`, uma execução com 3 repetições por fase (não pareada). A fase `pathnav` dá ao
+`PathNavigation` do vanilla os mesmos objetivos e a mesma cadência de decisão. "Custo por chegada"
+é o MSPT acima da fase `none` (só física) vezes os 400 ticks medidos, dividido pelas chegadas:
+uma **estimativa derivada**, não uma medição direta.
+
+| Cenário | Chegadas LearnerLib | Chegadas vanilla (falhas) | Custo por chegada LearnerLib | Custo por chegada vanilla | MSPT p99 LearnerLib / vanilla |
+|---|---:|---:|---:|---:|---|
+| wander 250 | 1043 | 1109 (119) | 0,39 ms | 0,36 ms | 3,1 / 2,9 |
+| wander 500 | 1787 | 2104 (264) | 0,39 ms | 0,36 ms | 7,6 / 6,5 |
+| wander 1000 | 3734 | 4239 (420) | 0,34 ms | 0,38 ms | 10,4 / 12,6 |
+| converge 250 | 570 | 437 (204) | 0,99 ms | 0,81 ms | 3,4 / 6,7 |
+| converge 500 | 1080 | 869 (337) | 0,77 ms | 0,97 ms | 7,7 / 14,5 |
+| converge 1000 | 2268 | 1830 (732) | 0,68 ms | 0,72 ms | 11,9 / 23,7 |
+
+**Leitura honesta:** não há superioridade clara de custo. Por chegada, os dois ficam a ±20% um do
+outro, e o sinal muda conforme o cenário; uma execução não pareada não separa diferenças desse
+tamanho do ruído. O que aparece com consistência: o vanilla falha em 10 a 40% das tentativas
+(termina a rota a mais de 1,5 bloco do objetivo), o LearnerLib não registrou falhas, e o pior tick
+(p99) do vanilla em grupos (`converge`) é cerca de o dobro do LearnerLib com 500 e 1000 agentes.
+
+**Diferença de critério:** o LearnerLib só declara chegada a cerca de 0,6 bloco do centro do
+objetivo; para o vanilla o harness aceita 1,5 bloco, porque o `PathNavigation` encerra a rota perto
+do destino. O critério favorece o vanilla nas chegadas.
+
 ## Rejeitado ou adiado
 
 - Aumentar o teto de 256 atendimentos: daria mais tempo de IA por tick e mudaria o contrato de
