@@ -111,6 +111,8 @@ public final class Movement {
         private static final double PROGRESS = 0.05;
         private static final int STALL_TICKS = 6;
         private static final int YIELD_TICKS = 3;
+        /** Horizontal speed, squared, above which a body on a held waypoint counts as crossing it. */
+        private static final double CROSSING_SPEED_SQR = 0.02 * 0.02;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -657,10 +659,11 @@ public final class Movement {
                 progressAge = age;
             }
             if (++age > waypointTimeout && age - progressAge > STALL_TICKS && age <= waypointTimeout * 3
-                    && occupied(level, target)) {
-                // Another body stands on the waypoint. The route is still valid and a new search, which
-                // does not see entities, would return the same one: stand for a few ticks, as a replan
-                // would, without the search, then try the waypoint again.
+                    && crossing(level, target)) {
+                // Another body is walking across the waypoint. The route is still valid and a new
+                // search, which does not see entities, would return the same one: stand for a few
+                // ticks, as a replan would, without the search, then try the waypoint again. A body
+                // that stands still on the waypoint will not leave it, so that case still replans.
                 heldWaits++;
                 progressAge = age;
                 yieldUntil = level.getGameTime() + YIELD_TICKS;
@@ -824,6 +827,19 @@ public final class Movement {
         }
 
         /** Whether another pushable body's box covers where this mob would stand at the target. */
+        /** True when a body over the waypoint is moving, so it will likely clear it. */
+        private boolean crossing(ServerLevel level, Vec3 target) {
+            double half = mob.getBbWidth() / 2;
+            for (var other : level.getEntities(mob, new AABB(target.x - half, target.y, target.z - half,
+                    target.x + half, target.y + mob.getBbHeight(), target.z + half), Entity::isPushable)) {
+                var motion = other.getDeltaMovement();
+                if (motion.x * motion.x + motion.z * motion.z > CROSSING_SPEED_SQR) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private boolean occupied(ServerLevel level, Vec3 target) {
             double half = mob.getBbWidth() / 2;
             return !level.getEntities(mob, new AABB(target.x - half, target.y, target.z - half,
