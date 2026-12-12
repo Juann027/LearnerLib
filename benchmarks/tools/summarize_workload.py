@@ -16,7 +16,7 @@ import sys
 
 LINE = re.compile(r"OBS_WORK (\d.*)$")
 HEADER = re.compile(r"OBS_WORK (count,.*)$")
-TEXT = {"mode", "phase", "run"}
+TEXT = {"mode", "phase", "run", "limits"}
 
 
 def parse(paths):
@@ -37,6 +37,9 @@ def parse(paths):
                     if key not in TEXT:
                         row[key] = float(value)
                 row["count"] = int(row["count"])
+                # Runs with non-default scheduler limits form their own group, e.g. "learnerlib@4000000/512".
+                if row.get("limits") not in (None, "", "default"):
+                    row["phase"] = row["phase"] + "@" + row["limits"]
                 if row.get("run") in (None, "", "local"):
                     row["run"] = fallback
                 rows.append(row)
@@ -60,7 +63,7 @@ def main():
         groups.setdefault((row["count"], row["mode"], row["phase"]), []).append(row)
     order = {"none": 0, "learnerlib": 1, "pathnav": 2, "vanilla": 3}
     summary = []
-    for key in sorted(groups, key=lambda k: (k[1], k[0], order.get(k[2], 9))):
+    for key in sorted(groups, key=lambda k: (k[1], k[0], order.get(k[2].split("@")[0], 9), k[2])):
         items = groups[key]
         entry = {"count": key[0], "mode": key[1], "phase": key[2], "runs": len(items)}
         for metric in columns:
@@ -74,6 +77,9 @@ def main():
 
     shown = ["tick_mean_ms", "tick_p95_ms", "tick_p99_ms", "ai_mean_ms", "server_cpu_ms", "allocated_mb",
              "goals", "arrivals", "blocked", "searches", "polled"]
+    if "dec_p10" in columns:
+        shown += ["decisions", "late_serves", "deferred_ticks", "dec_min", "dec_p10", "dec_p50", "starved",
+                  "arrive_p50", "arrive_p95"]
     print("| Mode | Entities | Phase | Runs | " + " | ".join(shown) + " |")
     print("|---|---:|---|---:|" + "---:|" * len(shown))
     for entry in summary:

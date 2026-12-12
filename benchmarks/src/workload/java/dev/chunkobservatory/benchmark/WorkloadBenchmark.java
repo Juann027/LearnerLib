@@ -46,6 +46,8 @@ public final class WorkloadBenchmark {
     private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
     private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,pathnav,vanilla").split(",");
     private static final int GOAL_RADIUS = 12;
+    /** Optional scheduler limits "budgetNanos,maxCallbacks"; empty keeps the runtime's defaults. */
+    private static final String LIMITS = System.getenv().getOrDefault("OBS_WORK_LIMITS", "");
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
     private static final Observatory.Settings SETTINGS = new Observatory.Settings(4, 8, 32, false, false, false);
     private static final com.sun.management.ThreadMXBean THREADS =
@@ -73,6 +75,7 @@ public final class WorkloadBenchmark {
     private static long maxTick, cpuStart, allocationStart, gcCountStart, gcTimeStart, callbacks;
     private static Movement.Counters navigationStart;
     private static long goals, arrivals, blocked;
+    private static boolean measuring;
     private static long[] measuredGoals = new long[3];
     /** Time inside the workload pigs' own entity ticks (vanilla physics, goals, collisions), per measured run. */
     private static long entityNanos, entityStart;
@@ -83,6 +86,11 @@ public final class WorkloadBenchmark {
     private static long[] steerStart = new long[4];
     private static long[] terrainStart = new long[4];
     private static double[] lastX = new double[0], lastZ = new double[0];
+    /** Decisions (program callbacks) per agent, and the issue tick of each agent's current goal. */
+    private static long[] decisionsOf = new long[0], decisionsAtStart = new long[0], issuedAt = new long[0];
+    /** Ticks from issuing a goal to the first decision that sees the arrival, per measured arrival. */
+    private static final ArrayList<Long> arrivalLatency = new ArrayList<>();
+    private static long[] metricsStart = new long[4];
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
@@ -93,6 +101,10 @@ public final class WorkloadBenchmark {
         level.getGameRules().getRule(GameRules.RULE_MAX_ENTITY_CRAMMING).set(0, server);
         level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
         server.tickRateManager().setTickRate(100);
+        if (!LIMITS.isBlank()) {
+            var parts = LIMITS.split(",");
+            api.limits(new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim())));
+        }
         var spawn = level.getSharedSpawnPos();
         center = new BlockPos((spawn.getX() >> 4 << 4) + 8, 0, (spawn.getZ() >> 4 << 4) + 8);
         int maxCount = Arrays.stream(COUNTS).max().orElse(0);
@@ -108,7 +120,9 @@ public final class WorkloadBenchmark {
         System.out.println("OBS_WORK count,mode,phase,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,tick_max_ms,"
                 + "ai_mean_ms,ai_p99_ms,callbacks,server_cpu_ms,allocated_mb,gc_count,gc_ms,heap_used_mb,"
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
-                + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,run");
+                + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
+                + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
+                + "arrive_p50,arrive_p95,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -157,6 +171,9 @@ public final class WorkloadBenchmark {
         issued = new long[count];
         settled = new boolean[count];
         groupOf = new int[count];
+        decisionsOf = new long[count];
+        decisionsAtStart = new long[count];
+        issuedAt = new long[count];
         var sums = new java.util.HashMap<Integer, long[]>();
         var random = new SplittableRandom(97L * count + 13);
         for (int index = 0; index < count; index++) {
@@ -211,6 +228,7 @@ public final class WorkloadBenchmark {
     private static void attach(Pig pig, int index) {
         var random = new SplittableRandom(index * 7919L + 17);
         api.attach(pig, ID, SETTINGS, agent -> {
+            decisionsOf[index]++;
             var driver = agent.movement();
             var state = driver.state();
             boolean finished = state == Movement.State.IDLE || state == Movement.State.ARRIVED
@@ -220,7 +238,12 @@ public final class WorkloadBenchmark {
                 settled[index] = false;
             } else if (state != Movement.State.IDLE && !settled[index]) {
                 settled[index] = true;
-                if (state == Movement.State.ARRIVED) arrivals++;
+                if (state == Movement.State.ARRIVED) {
+                    arrivals++;
+                    if (measuring) {
+                        arrivalLatency.add(agent.now() - issuedAt[index]);
+                    }
+                }
                 else blocked++;
             }
             if (finished) {
@@ -230,6 +253,7 @@ public final class WorkloadBenchmark {
                 if (state == Movement.State.IDLE || MODE.equals("wander") || target.asLong() != issued[index]) {
                     goals++;
                     issued[index] = target.asLong();
+                    issuedAt[index] = agent.now();
                     settled[index] = false;
                     driver.moveTo(target, RouteSearch.Mode.GROUND, 1.0);
                 }
@@ -280,6 +304,32 @@ public final class WorkloadBenchmark {
             result[3] = 0;
         }
         return result;
+    }
+
+    /**
+     * Scheduler columns for the measured window: decisions, movement steps, late serves, the
+     * runtime's lifetime maximum lateness, backlogged ticks; per-agent decisions (minimum, 10th
+     * percentile, median, agents with none) and goal-to-arrival ticks (median, 95th percentile).
+     * Zeros outside the learnerlib phase.
+     */
+    private static String scheduling() {
+        var metrics = api.metrics();
+        long[] perAgent = new long[decisionsOf.length];
+        int starved = 0;
+        for (int i = 0; i < perAgent.length; i++) {
+            perAgent[i] = decisionsOf[i] - decisionsAtStart[i];
+            if (perAgent[i] == 0) starved++;
+        }
+        boolean active = PHASES[phase].equals("learnerlib") && perAgent.length > 0;
+        Arrays.sort(perAgent);
+        long[] latency = arrivalLatency.stream().mapToLong(Long::longValue).sorted().toArray();
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
+                metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
+                metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
+                active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
+                active ? starved : 0, latency.length == 0 ? 0 : latency[latency.length / 2],
+                latency.length == 0 ? 0 : latency[Math.min(latency.length - 1, (int) (latency.length * 0.95))],
+                LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 
     /** TerrainModel lookup counters, zero on builds without them. */
@@ -393,6 +443,11 @@ public final class WorkloadBenchmark {
             chunkStart = chunkLookups();
             steerStart = steering();
             terrainStart = terrain();
+            System.arraycopy(decisionsOf, 0, decisionsAtStart, 0, decisionsOf.length);
+            arrivalLatency.clear();
+            measuring = true;
+            var metrics = api.metrics();
+            metricsStart = new long[]{metrics.decisions(), metrics.movementSteps(), metrics.lateServes(), api.stats().deferredTicks()};
             if (lastX.length != mobs.size()) {
                 lastX = new double[mobs.size()];
                 lastZ = new double[mobs.size()];
@@ -431,7 +486,7 @@ public final class WorkloadBenchmark {
             }
             var nav = Movement.counters();
             var runtime = Runtime.getRuntime();
-            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%d,%d,%d,%.4f,%d,%d,%d,%d,%d,%d,%d,%s%n",
+            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%d,%d,%d,%.4f,%d,%d,%d,%d,%d,%d,%d,%s,%s%n",
                     COUNTS[position], MODE, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
                     summarize(agentTimes, false), callbacks,
                     (THREADS.getThreadCpuTime(thread) - cpuStart) / 1_000_000.0,
@@ -447,7 +502,8 @@ public final class WorkloadBenchmark {
                     (steering()[0] - steerStart[0]) / 1_000_000.0 / Math.max(1, SAMPLES - 1),
                     steering()[1] - steerStart[1], steering()[2] - steerStart[2], steering()[3] - steerStart[3],
                     terrain()[0] - terrainStart[0], terrain()[1] - terrainStart[1],
-                    terrain()[2] - terrainStart[2], terrain()[3] - terrainStart[3], RUN);
+                    terrain()[2] - terrainStart[2], terrain()[3] - terrainStart[3], scheduling(), RUN);
+            measuring = false;
             if (++phase == PHASES.length) {
                 phase = 0;
                 if (++position == COUNTS.length) {
