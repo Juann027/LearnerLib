@@ -106,6 +106,13 @@ Leitura:
   as chegadas caíram 2,8% (intervalo -6..-0); a busca é idêntica por teste, então a diferença deve
   vir da ordem de serviço do agendador, mas isso não foi verificado.
 
+Repetição com as novas colunas do harness (Compare `48933600599`, base `3f11835`, candidato
+`62d2690`): chegadas +235% em wander 1000 e +198% em converge 1000, tempo de IA +18,2% (+15..+26) em
+wander 1000, MSPT entre -0,5% e +1,7%. Os porcos andam 2 a 3 vezes mais (+210% em wander 1000) e o
+tempo do tick deles fica igual (8,07 → 8,05 ms; +1,6% em converge 1000). Os ticks contra parede
+sobem 113% em wander 1000, menos que a distância: por bloco andado caem de 0,68 para 0,46 (razão
+derivada).
+
 **Decisão:** mantidas as duas otimizações. A troca (mais tempo de IA dentro do orçamento em troca de
 muito mais objetivos cumpridos) está declarada acima e no PR.
 
