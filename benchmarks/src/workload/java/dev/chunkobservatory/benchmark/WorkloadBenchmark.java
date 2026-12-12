@@ -14,7 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -44,6 +45,19 @@ public final class WorkloadBenchmark {
     private static final int SAMPLES = intEnv("OBS_BENCH_SAMPLES", 400);
     private static final String RUN = System.getenv().getOrDefault("OBS_BENCH_RUN", "local");
     private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
+    /**
+     * Body under test (since 2.2.0 broader benchmarks): pig (0.9 wide), chicken (0.4), cow (0.9 x 1.4)
+     * or iron_golem (1.4 x 2.7, an even number of columns). Any vanilla PathfinderMob id works.
+     */
+    private static final String ENTITY = System.getenv().getOrDefault("OBS_WORK_ENTITY", "pig");
+    /**
+     * Arena terrain: {@code walls} (short two-high walls only), {@code rough} (walls plus one-block
+     * steps, slab patches and one-deep pits) or {@code water} (rough plus shallow pools).
+     */
+    private static final String TERRAIN = System.getenv().getOrDefault("OBS_WORK_TERRAIN", "walls");
+    /** Mode column of the output: the mode alone for the reference arena, else mode/entity/terrain. */
+    private static final String LABEL = ENTITY.equals("pig") && TERRAIN.equals("walls") ? MODE : MODE + "/" + ENTITY + "/" + TERRAIN;
+    private static EntityType<?> type;
     private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,pathnav,vanilla").split(",");
     private static final int GOAL_RADIUS = 12;
     /** Optional scheduler limits "budgetNanos,maxCallbacks"; empty keeps the runtime's defaults. */
@@ -53,7 +67,7 @@ public final class WorkloadBenchmark {
     private static final com.sun.management.ThreadMXBean THREADS =
             (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
 
-    private static final ArrayList<Pig> mobs = new ArrayList<>();
+    private static final ArrayList<PathfinderMob> mobs = new ArrayList<>();
     private static final ArrayList<BlockPos> anchors = new ArrayList<>();
     private static final long[] ticks = new long[SAMPLES];
     private static final long[] agentTimes = new long[SAMPLES];
@@ -103,7 +117,7 @@ public final class WorkloadBenchmark {
     /** Overlaps whose neighbours include a pig of the same converge group, and standing overlaps by activity. */
     private static long crowdedSameGroup, standCrowdedWaiting, standCrowdedPlanning, standCrowdedDone;
     private static int[] activityOf = new int[0];
-    private static java.util.Map<Pig, Integer> indexOf = new java.util.IdentityHashMap<>();
+    private static java.util.Map<PathfinderMob, Integer> indexOf = new java.util.IdentityHashMap<>();
     private static int[] stillTicks = new int[0];
     private static boolean[] stuck = new boolean[0];
     /** Decisions (program callbacks) per agent, and the issue tick of each agent's current goal. */
@@ -145,6 +159,12 @@ public final class WorkloadBenchmark {
             var parts = LIMITS.split(",");
             api.limits(new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim())));
         }
+        type = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(ENTITY));
+        if (!(type.create(level) instanceof PathfinderMob probe)) {
+            throw new IllegalStateException("OBS_WORK_ENTITY must name a vanilla PathfinderMob: " + ENTITY);
+        } else {
+            probe.discard();
+        }
         var spawn = level.getSharedSpawnPos();
         center = new BlockPos((spawn.getX() >> 4 << 4) + 8, 0, (spawn.getZ() >> 4 << 4) + 8);
         int maxCount = Arrays.stream(COUNTS).max().orElse(0);
@@ -171,9 +191,9 @@ public final class WorkloadBenchmark {
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
                 + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,overlap_same_group_pct,overlap_standing_waiting,overlap_standing_planning,overlap_standing_done,limits,run");
-        System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
+        System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s entity=%s terrain=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
-                Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
+                Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, ENTITY, TERRAIN, half * 2, RUN);
         prepare();
     }
 
@@ -197,12 +217,30 @@ public final class WorkloadBenchmark {
                     level.setBlockAndUpdate(base, Blocks.STONE.defaultBlockState());
                     level.setBlockAndUpdate(base.above(), Blocks.STONE.defaultBlockState());
                 }
+                if (!TERRAIN.equals("walls")) {
+                    // Inside each 8 x 8 cell, clear of its wall (row z or column x from the corner):
+                    // a one-block step, a two-slab patch and a two-cell pit one block deep.
+                    var cell = center.offset(x, 0, z).atY(floorY);
+                    level.setBlockAndUpdate(cell.offset(3, 0, 3), Blocks.STONE.defaultBlockState());
+                    level.setBlockAndUpdate(cell.offset(5, 0, 2), Blocks.STONE_SLAB.defaultBlockState());
+                    level.setBlockAndUpdate(cell.offset(6, 0, 2), Blocks.STONE_SLAB.defaultBlockState());
+                    level.setBlockAndUpdate(cell.offset(2, -1, 5), Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(cell.offset(3, -1, 5), Blocks.AIR.defaultBlockState());
+                    if (TERRAIN.equals("water")) {
+                        // A 2 x 2 pool one block deep, level with the floor.
+                        for (int dx = 5; dx <= 6; dx++) {
+                            for (int dz = 5; dz <= 6; dz++) {
+                                level.setBlockAndUpdate(cell.offset(dx, -1, dz), Blocks.WATER.defaultBlockState());
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     private static void prepare() {
-        for (Pig pig : mobs) {
+        for (PathfinderMob pig : mobs) {
             var agent = api.agent(pig);
             if (agent != null) {
                 agent.detach();
@@ -229,7 +267,7 @@ public final class WorkloadBenchmark {
             double z = center.getZ() - area + 2 + (index / side + 0.5) * spacing;
             // Converge groups are 5 x 5 blocks of neighbouring pigs, so members start close together.
             groupOf[index] = (index / side / 5) * groupsPerRow + (index % side) / 5;
-            var pig = EntityType.PIG.create(level);
+            var pig = (PathfinderMob) type.create(level);
             if (!PHASES[phase].equals("vanilla")) {
                 pig.goalSelector.removeAllGoals(goal -> true);
                 pig.targetSelector.removeAllGoals(goal -> true);
@@ -273,7 +311,7 @@ public final class WorkloadBenchmark {
         goals = arrivals = blocked = 0;
     }
 
-    private static void attach(Pig pig, int index) {
+    private static void attach(PathfinderMob pig, int index) {
         var random = new SplittableRandom(index * 7919L + 17);
         api.attach(pig, ID, SETTINGS, agent -> {
             decisionsOf[index]++;
@@ -464,14 +502,14 @@ public final class WorkloadBenchmark {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void entityPre(EntityTickEvent.Pre event) {
-        if (api != null && event.getEntity() instanceof Pig) {
+        if (api != null && event.getEntity().getType() == type) {
             entityStart = System.nanoTime();
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void entityPost(EntityTickEvent.Post event) {
-        if (api != null && entityStart != 0 && event.getEntity() instanceof Pig) {
+        if (api != null && entityStart != 0 && event.getEntity().getType() == type) {
             entityNanos += System.nanoTime() - entityStart;
             entityStart = 0;
         }
@@ -624,12 +662,12 @@ public final class WorkloadBenchmark {
                 if (walking) walkSamples++;
                 else standSamples++;
                 var box = pig.getBoundingBox().deflate(0.05);
-                var others = level.getEntitiesOfClass(Pig.class, box, other -> other != pig);
+                var others = level.getEntitiesOfClass(PathfinderMob.class, box, other -> other != pig && other.getType() == type);
                 if (others.isEmpty()) {
                     continue;
                 }
                 crowded++;
-                for (Pig other : others) {
+                for (PathfinderMob other : others) {
                     Integer j = indexOf.get(other);
                     if (j != null && groupOf[j] == groupOf[i]) {
                         crowdedSameGroup++;
@@ -646,7 +684,7 @@ public final class WorkloadBenchmark {
                     continue;
                 }
                 walkCrowded++;
-                for (Pig other : others) {
+                for (PathfinderMob other : others) {
                     Integer j = indexOf.get(other);
                     if (j != null && activityOf[j] != 0) {
                         walkIntoStanding++;
@@ -662,7 +700,7 @@ public final class WorkloadBenchmark {
         maxTick = Math.max(maxTick, elapsed);
         callbacks += stats.callbacks();
         if (index == SAMPLES - 1) {
-            for (Pig pig : mobs) {
+            for (PathfinderMob pig : mobs) {
                 if (pig.isRemoved()) {
                     throw new AssertionError("A workload pig was removed during the measurement: "
                             + pig.getRemovalReason() + " at " + pig.position() + " in phase " + PHASES[phase]);
@@ -671,7 +709,7 @@ public final class WorkloadBenchmark {
             var nav = Movement.counters();
             var runtime = Runtime.getRuntime();
             System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%d,%d,%d,%.4f,%d,%d,%d,%d,%d,%d,%d,%s,%s%n",
-                    COUNTS[position], MODE, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
+                    COUNTS[position], LABEL, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
                     summarize(agentTimes, false), callbacks,
                     (THREADS.getThreadCpuTime(thread) - cpuStart) / 1_000_000.0,
                     (THREADS.getThreadAllocatedBytes(thread) - allocationStart) / 1_048_576.0,
@@ -691,7 +729,7 @@ public final class WorkloadBenchmark {
             if (++phase == PHASES.length) {
                 phase = 0;
                 if (++position == COUNTS.length) {
-                    for (Pig pig : mobs) {
+                    for (PathfinderMob pig : mobs) {
                         var agent = api.agent(pig);
                         if (agent != null) {
                             agent.detach();

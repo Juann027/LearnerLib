@@ -20,6 +20,12 @@ on:
       phases:
         description: Phases to run, comma-separated (none, learnerlib, pathnav, vanilla)
         default: 'none,learnerlib'
+      entity:
+        description: Body under test, a vanilla PathfinderMob id (pig, chicken, cow, iron_golem)
+        default: 'pig'
+      terrain:
+        description: Arena terrain (walls, rough, water)
+        default: 'walls'
       limits:
         description: >-
           Space-separated scheduler limits to compare, each "default", "budgetNanos,maxCallbacks" or "adaptive:ceilingNanos,ceilingCallbacks,targetTickNanos";
@@ -27,7 +33,7 @@ on:
         default: 'default'
 
 concurrency:
-  group: scale-${{ github.ref }}
+  group: scale-${{ github.ref }}-${{ github.event.inputs.entity || 'pig' }}-${{ github.event.inputs.terrain || 'walls' }}
   cancel-in-progress: true
 
 permissions:
@@ -52,6 +58,8 @@ jobs:
       REPETITIONS: ${{ github.event.inputs.repetitions || '2' }}
       LIMIT_SETS: ${{ github.event.inputs.limits || 'default' }}
       OBS_MAX_TICK_TIME: "-1"
+      OBS_WORK_ENTITY: ${{ github.event.inputs.entity || 'pig' }}
+      OBS_WORK_TERRAIN: ${{ github.event.inputs.terrain || 'walls' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
