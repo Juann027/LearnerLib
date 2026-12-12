@@ -154,9 +154,19 @@ final class TerrainModel {
     }
 
     void clear() {
-        nodes.clear();
+        // A typical search leaves about 65 nodes, but a search that runs into its expansion limit
+        // can leave thousands, and clear() alone keeps that table for the agent's whole life.
+        // Shrinking after such a search bounds what each idle agent holds (since 2.2.0).
+        if (nodes.size() > NODES_KEPT) {
+            nodes.clear();
+            nodes.trim(NODES_KEPT / 4);
+        } else {
+            nodes.clear();
+        }
         forgetRecent();
     }
+
+    private static final int NODES_KEPT = 1024;
 
     private void forgetRecent() {
         recentKey = Long.MIN_VALUE;
