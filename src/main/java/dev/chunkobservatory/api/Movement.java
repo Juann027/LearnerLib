@@ -10,7 +10,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.BlockGetter;
@@ -21,7 +20,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Movement helpers for opt-in agents. Call from the owning server thread. */
@@ -74,12 +72,6 @@ public final class Movement {
      * retry after a search hit its node limit.
      */
     private static long totalTimeouts, totalInvalidated, totalRepairs, totalCardinalRetries;
-    /** Timeouts by the closest approach to the waypoint: within 0.63 blocks (the reach), within 1.5, farther; and at a held turn. */
-    private static long timeoutsInReach, timeoutsNear, timeoutsFar, timeoutsAtTurn;
-    /** Timeouts with another entity's box over the waypoint, and with the mob touching a wall. */
-    private static long timeoutsEntityAtWaypoint, timeoutsWallContact;
-    /** Stalls at a waypoint held by another body: waypoint skipped for the next one, or kept while waiting. */
-    private static long heldSkips, heldWaits;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -110,9 +102,6 @@ public final class Movement {
         /** Distance a mob must close on its waypoint to count as progress, and ticks without it that count as stalled. */
         private static final double PROGRESS = 0.05;
         private static final int STALL_TICKS = 6;
-        private static final int YIELD_TICKS = 3;
-        /** Horizontal speed, squared, above which a body on a held waypoint counts as crossing it. */
-        private static final double CROSSING_SPEED_SQR = 0.02 * 0.02;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -139,8 +128,6 @@ public final class Movement {
         /** Closest distance to the current waypoint so far, and the age at which it last shrank. */
         private double closest;
         private int progressAge;
-        /** Game time until which the mob stands, giving way to a body on its waypoint. */
-        private long yieldUntil;
         private long nextPlan;
         private long nextLookahead;
         // Last waypoint target validated by follow() and the tick it was validated, for steer().
@@ -646,10 +633,6 @@ public final class Movement {
                 state = State.PLANNING;
                 return;
             }
-            if (level.getGameTime() < yieldUntil) {
-                // Giving way: stand, do not age the waypoint.
-                return;
-            }
             // A waypoint times out once its time is up and the mob has stopped closing in on it; a mob
             // still approaching (slower than the estimate: accelerating, turning, jostled) keeps going,
             // up to three times the estimate.
@@ -658,30 +641,8 @@ public final class Movement {
                 closest = distance;
                 progressAge = age;
             }
-            if (++age > waypointTimeout && age - progressAge > STALL_TICKS && age <= waypointTimeout * 3
-                    && crossing(level, target)) {
-                // Another body is walking across the waypoint. The route is still valid and a new
-                // search, which does not see entities, would return the same one: stand for a few
-                // ticks, as a replan would, without the search, then try the waypoint again. A body
-                // that stands still on the waypoint will not leave it, so that case still replans.
-                heldWaits++;
-                progressAge = age;
-                yieldUntil = level.getGameTime() + YIELD_TICKS;
-                halt();
-                return;
-            }
-            if (age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
+            if (++age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
                 totalTimeouts++;
-                if (closest * closest < 0.40) {
-                    timeoutsInReach++;
-                    if (turnsHere(level)) timeoutsAtTurn++;
-                } else if (closest < 1.5) {
-                    timeoutsNear++;
-                } else {
-                    timeoutsFar++;
-                }
-                if (mob.horizontalCollision) timeoutsWallContact++;
-                if (occupied(level, target)) timeoutsEntityAtWaypoint++;
                 failure = Failure.STUCK;
                 resetPlan();
                 replans++;
@@ -826,26 +787,6 @@ public final class Movement {
             return !walkableSegment(after);
         }
 
-        /** Whether another pushable body's box covers where this mob would stand at the target. */
-        /** True when a body over the waypoint is moving, so it will likely clear it. */
-        private boolean crossing(ServerLevel level, Vec3 target) {
-            double half = mob.getBbWidth() / 2;
-            for (var other : level.getEntities(mob, new AABB(target.x - half, target.y, target.z - half,
-                    target.x + half, target.y + mob.getBbHeight(), target.z + half), Entity::isPushable)) {
-                var motion = other.getDeltaMovement();
-                if (motion.x * motion.x + motion.z * motion.z > CROSSING_SPEED_SQR) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private boolean occupied(ServerLevel level, Vec3 target) {
-            double half = mob.getBbWidth() / 2;
-            return !level.getEntities(mob, new AABB(target.x - half, target.y, target.z - half,
-                    target.x + half, target.y + mob.getBbHeight(), target.z + half), Entity::isPushable).isEmpty();
-        }
-
         private boolean walkableSegment(BlockPos end) {
             if (mob.blockPosition().getY() != end.getY() || !mob.onGround()
                     || Math.abs(end.getX() + 0.5 + model.offset - mob.getX()) > 5
@@ -880,7 +821,6 @@ public final class Movement {
 
         private void resetPlan() {
             steerTarget = null;
-            yieldUntil = 0;
             if (swimPath != null) {
                 if (mob.getNavigation().getPath() == swimPath) {
                     mob.getNavigation().stop();
