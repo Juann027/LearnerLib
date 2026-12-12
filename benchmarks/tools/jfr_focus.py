@@ -59,6 +59,7 @@ def main():
     inclusive = collections.Counter()
     activity = collections.Counter()
     terrain_leaf = collections.Counter()
+    other_paths = collections.Counter()
     for event in events:
         thread = (event["values"].get("sampledThread") or {}).get("javaName") or ""
         if thread_filter not in thread:
@@ -74,7 +75,11 @@ def main():
             self_ours[stack[0]] += 1
             for method in set(mine):
                 inclusive[method] += 1
-            activity[classify(stack)] += 1
+            name = classify(stack)
+            activity[name] += 1
+            if name == "other LearnerLib":
+                # Innermost and outermost LearnerLib frames, so unclassified work can be named.
+                other_paths[mine[0] + "  <-  " + mine[-1]] += 1
             if any(".TerrainModel." in f for f in stack):
                 terrain_leaf[stack[0]] += 1
     if not total:
@@ -89,6 +94,9 @@ def main():
     print("\nLearnerLib samples by activity (share of all samples):")
     for name, count in activity.most_common():
         print(f"  {100.0 * count / total:6.2f}%  {name}")
+    print("\nUnclassified LearnerLib samples (innermost <- outermost LearnerLib frame):")
+    for path, count in other_paths.most_common(15):
+        print(f"  {100.0 * count / total:6.2f}%  {path}")
     print("\nSelf frames under TerrainModel (share of all samples):")
     for method, count in terrain_leaf.most_common(20):
         print(f"  {100.0 * count / total:6.2f}%  {method}")
