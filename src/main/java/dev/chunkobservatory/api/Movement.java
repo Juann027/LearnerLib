@@ -651,21 +651,13 @@ public final class Movement {
             if (++age > waypointTimeout && age - progressAge > STALL_TICKS && age <= waypointTimeout * 3
                     && occupied(level, target)) {
                 // Another body stands on the waypoint. The route is still valid and a new search, which
-                // does not see entities, would return the same one: pass the waypoint when the body fits
-                // straight to the next one, otherwise stand for a few ticks, as a replan would, without
-                // the search, then try the waypoint again.
-                if (mode == RouteSearch.Mode.GROUND && index + 1 < path.size() && walkableSegment(path.get(index + 1))) {
-                    heldSkips++;
-                    index++;
-                    age = 0;
-                    target = waypoint(path.get(index));
-                } else {
-                    heldWaits++;
-                    progressAge = age;
-                    yieldUntil = level.getGameTime() + YIELD_TICKS;
-                    halt();
-                    return;
-                }
+                // does not see entities, would return the same one: stand for a few ticks, as a replan
+                // would, without the search, then try the waypoint again.
+                heldWaits++;
+                progressAge = age;
+                yieldUntil = level.getGameTime() + YIELD_TICKS;
+                halt();
+                return;
             }
             if (age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
                 totalTimeouts++;
