@@ -22,6 +22,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
@@ -73,6 +74,12 @@ public final class WorkloadBenchmark {
     private static Movement.Counters navigationStart;
     private static long goals, arrivals, blocked;
     private static long[] measuredGoals = new long[3];
+    /** Time inside the workload pigs' own entity ticks (vanilla physics, goals, collisions), per measured run. */
+    private static long entityNanos, entityStart;
+    /** Horizontal distance walked by all pigs and pig-ticks that ended against a wall, per measured run. */
+    private static double walked;
+    private static long wallTicks;
+    private static double[] lastX = new double[0], lastZ = new double[0];
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
@@ -97,7 +104,8 @@ public final class WorkloadBenchmark {
         buildObstacles();
         System.out.println("OBS_WORK count,mode,phase,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,tick_max_ms,"
                 + "ai_mean_ms,ai_p99_ms,callbacks,server_cpu_ms,allocated_mb,gc_count,gc_ms,heap_used_mb,"
-                + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,run");
+                + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
+                + "entity_ms,walked,wall_ticks,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -254,6 +262,21 @@ public final class WorkloadBenchmark {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void entityPre(EntityTickEvent.Pre event) {
+        if (api != null && event.getEntity() instanceof Pig) {
+            entityStart = System.nanoTime();
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void entityPost(EntityTickEvent.Post event) {
+        if (api != null && entityStart != 0 && event.getEntity() instanceof Pig) {
+            entityNanos += System.nanoTime() - entityStart;
+            entityStart = 0;
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void pre(ServerTickEvent.Pre event) {
         started = System.nanoTime();
         if (api != null && PHASES[phase].equals("pathnav")) {
@@ -314,6 +337,25 @@ public final class WorkloadBenchmark {
             gcTimeStart = gcMillis();
             navigationStart = Movement.counters();
             measuredGoals = new long[]{goals, arrivals, blocked};
+            entityNanos = 0;
+            walked = 0;
+            wallTicks = 0;
+            if (lastX.length != mobs.size()) {
+                lastX = new double[mobs.size()];
+                lastZ = new double[mobs.size()];
+            }
+        }
+        for (int i = 0; i < mobs.size(); i++) {
+            var pig = mobs.get(i);
+            if (index > 0) {
+                double dx = pig.getX() - lastX[i], dz = pig.getZ() - lastZ[i];
+                walked += Math.sqrt(dx * dx + dz * dz);
+            }
+            lastX[i] = pig.getX();
+            lastZ[i] = pig.getZ();
+            if (pig.horizontalCollision) {
+                wallTicks++;
+            }
         }
         var stats = api.stats();
         ticks[index] = elapsed;
@@ -329,7 +371,7 @@ public final class WorkloadBenchmark {
             }
             var nav = Movement.counters();
             var runtime = Runtime.getRuntime();
-            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s%n",
+            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%s%n",
                     COUNTS[position], MODE, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
                     summarize(agentTimes, false), callbacks,
                     (THREADS.getThreadCpuTime(thread) - cpuStart) / 1_000_000.0,
@@ -339,7 +381,8 @@ public final class WorkloadBenchmark {
                     nav.searches() - navigationStart.searches(), nav.slices() - navigationStart.slices(),
                     nav.polled() - navigationStart.polled(), nav.samples() - navigationStart.samples(),
                     nav.sampleHits() - navigationStart.sampleHits(), nav.found() - navigationStart.found(),
-                    nav.failed() - navigationStart.failed(), RUN);
+                    nav.failed() - navigationStart.failed(),
+                    entityNanos / 1_000_000.0 / Math.max(1, SAMPLES - 1), walked, wallTicks, RUN);
             if (++phase == PHASES.length) {
                 phase = 0;
                 if (++position == COUNTS.length) {
