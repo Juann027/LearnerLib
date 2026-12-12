@@ -100,6 +100,8 @@ public final class WorkloadBenchmark {
      * overlapped neighbour was standing (a route through a pig that is not moving) rather than walking.
      */
     private static long walkSamples, walkCrowded, standSamples, standCrowded, walkIntoStanding;
+    /** Overlaps whose neighbours include a pig of the same converge group, and standing overlaps by activity. */
+    private static long crowdedSameGroup, standCrowdedWaiting, standCrowdedPlanning, standCrowdedDone;
     private static int[] activityOf = new int[0];
     private static java.util.Map<Pig, Integer> indexOf = new java.util.IdentityHashMap<>();
     private static int[] stillTicks = new int[0];
@@ -168,7 +170,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,overlap_same_group_pct,overlap_standing_waiting,overlap_standing_planning,overlap_standing_done,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -375,7 +377,7 @@ public final class WorkloadBenchmark {
         System.gc();
         var runtime = Runtime.getRuntime();
         long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%.2f,%.1f,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%.2f,%.1f,%.1f,%d,%d,%d,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
@@ -388,6 +390,8 @@ public final class WorkloadBenchmark {
                 walkSamples == 0 ? 0 : 100.0 * walkCrowded / walkSamples,
                 standSamples == 0 ? 0 : 100.0 * standCrowded / standSamples,
                 walkCrowded == 0 ? 0 : 100.0 * walkIntoStanding / walkCrowded,
+                crowded == 0 ? 0 : 100.0 * crowdedSameGroup / crowded,
+                standCrowdedWaiting, standCrowdedPlanning, standCrowdedDone,
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 
@@ -547,6 +551,7 @@ public final class WorkloadBenchmark {
             waitingSum = waitingMax = oldestWaitMax = serveLimitSum = 0;
             wallDriven = wallWaiting = wallPlanning = wallDone = wallBlocked = crowdSamples = crowded = 0;
             walkSamples = walkCrowded = standSamples = standCrowded = walkIntoStanding = 0;
+            crowdedSameGroup = standCrowdedWaiting = standCrowdedPlanning = standCrowdedDone = 0;
             activityOf = new int[mobs.size()];
             indexOf = new java.util.IdentityHashMap<>();
             for (int i = 0; i < mobs.size(); i++) {
@@ -624,8 +629,20 @@ public final class WorkloadBenchmark {
                     continue;
                 }
                 crowded++;
+                for (Pig other : others) {
+                    Integer j = indexOf.get(other);
+                    if (j != null && groupOf[j] == groupOf[i]) {
+                        crowdedSameGroup++;
+                        break;
+                    }
+                }
                 if (!walking) {
                     standCrowded++;
+                    switch (activityOf[i]) {
+                        case 1 -> standCrowdedWaiting++;
+                        case 2 -> standCrowdedPlanning++;
+                        default -> standCrowdedDone++;
+                    }
                     continue;
                 }
                 walkCrowded++;
