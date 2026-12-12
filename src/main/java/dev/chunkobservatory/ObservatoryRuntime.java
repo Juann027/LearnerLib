@@ -74,6 +74,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     /** Start of the current server tick and a smoothed measure of whole ticks, in nanoseconds. */
     private long tickStart;
     private double smoothedTick;
+    /** The last backlogged tick stopped on its time budget rather than its serve limit. */
+    private boolean timeBound;
     long tick;
     private long order;
     private int callbacks;
@@ -403,7 +405,9 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                     agent.nextDecision = Math.min(agent.nextDecision, tick + interval);
                 }
                 if (agents.get(agent.mob) == agent) {
-                    var state = agent.movement.advance(agent.level, !backlogged ? 12 : 4);
+                    // Smaller route-search slices only help when time ran out; when the serve
+                    // count ran out, they just spread each search over more waits in the queue.
+                    var state = agent.movement.advance(agent.level, backlogged && timeBound ? 4 : 12);
                     movementSteps++;
                     boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
                     long nextMovement = tick + (backlogged ? 2 : 1);
@@ -416,6 +420,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         boolean wasBacklogged = backlogged;
         backlogged = !due.isEmpty() && due.first().due <= tick;
+        timeBound = backlogged && callbacks < callbackLimit;
         if (backlogged) {
             deferred++;
         }
