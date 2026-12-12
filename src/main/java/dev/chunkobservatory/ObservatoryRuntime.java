@@ -1,5 +1,6 @@
 package dev.chunkobservatory;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
@@ -370,14 +371,57 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     /** Time spent in {@link #steerAll}, its calls and the agents it visited; only grow (diagnostics). */
     private long steerNanos, steerPasses, steerVisited;
 
+    // Agents whose driver reported a heading that steer() may still reuse. Every other agent's
+    // steer() would return false, so steerAll() visits only these, in the order they reported.
+    private Managed[] steering = new Managed[64];
+    private int steeringSize;
+
+    private void steering(Managed agent) {
+        if (agent.steering) {
+            return;
+        }
+        agent.steering = true;
+        if (steeringSize == steering.length) {
+            // Drop detached agents and spent headings before growing, so the list stays bounded
+            // even when the scheduler is never backlogged and steerAll() does not run.
+            int kept = 0;
+            for (int i = 0; i < steeringSize; i++) {
+                var other = steering[i];
+                if (agents.get(other.mob) == other && other.movement.steerable(other.level.getGameTime())) {
+                    steering[kept++] = other;
+                } else {
+                    other.steering = false;
+                }
+            }
+            Arrays.fill(steering, kept, steeringSize, null);
+            steeringSize = kept;
+            if (steeringSize == steering.length) {
+                steering = Arrays.copyOf(steering, steeringSize * 2);
+            }
+        }
+        steering[steeringSize++] = agent;
+    }
+
     private void steerAll() {
         long begin = System.nanoTime();
-        for (var agent : agents.values()) {
-            agent.movement.steer(agent.level.getGameTime());
+        int kept = 0;
+        for (int i = 0; i < steeringSize; i++) {
+            var agent = steering[i];
+            long gameTime = agent.level.getGameTime();
+            if (agents.get(agent.mob) == agent) {
+                agent.movement.steer(gameTime);
+                if (agent.movement.steerable(gameTime)) {
+                    steering[kept++] = agent;
+                    continue;
+                }
+            }
+            agent.steering = false;
         }
+        Arrays.fill(steering, kept, steeringSize, null);
+        steerVisited += steeringSize;
+        steeringSize = kept;
         steerNanos += System.nanoTime() - begin;
         steerPasses++;
-        steerVisited += agents.size();
     }
 
     /**
@@ -450,6 +494,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         groups.clear();
         squads.clear();
         fields.clear();
+        Arrays.fill(steering, 0, steeringSize, null);
+        steeringSize = 0;
         for (var pending : paths.shutdownNow()) {
             ((PathTask) pending).result.cancel(false);
         }
@@ -474,6 +520,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         long wakeTick;
         long engagedUntil;
         boolean near;
+        boolean steering;
         SpatialMemory memory;
         Adaptation adaptation;
         Map<ResourceLocation, Squad.Member> memberships;
@@ -495,7 +542,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             this.id = id;
             this.settings = settings;
             this.program = program;
-            movement = new Movement.Driver(mob);
+            movement = new Movement.Driver(mob, driver -> steering(this));
             localTick = level.getGameTime();
             evidence = settings.persistent()
                     ? mob.getData(ObservatoryData.MEMORY).acquire(id, localTick) : new Evidence();
