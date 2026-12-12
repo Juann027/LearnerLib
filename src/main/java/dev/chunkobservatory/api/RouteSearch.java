@@ -1,18 +1,21 @@
 package dev.chunkobservatory.api;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.PriorityQueue;
 import java.util.function.ToIntFunction;
 import java.util.function.BiPredicate;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 
-/** Incremental A* for block-sized cells. Positive numbers are traversal costs, zero means blocked. */
+/**
+ * Incremental A* for block-sized cells. Positive numbers are traversal costs, zero means blocked.
+ *
+ * <p>Nodes live in parallel primitive arrays and the open set is a binary heap of node indices that
+ * reproduces {@link java.util.PriorityQueue}'s sift order, so the search visits cells, queries terrain
+ * and breaks ties exactly as the 2.1.7 implementation did while allocating no object per node.
+ */
 public final class RouteSearch {
     public enum Mode { GROUND, FLY, SWIM }
     public enum Status { SEARCHING, FOUND, UNREACHABLE, LIMIT }
@@ -46,7 +49,7 @@ public final class RouteSearch {
     private static final int[] DX = {1, -1, 0, 0, 0, 0};
     private static final int[] DY = {0, 0, 0, 0, 1, -1};
     private static final int[] DZ = {0, 0, 1, -1, 0, 0};
-    private record Node(BlockPos pos, int cost, int estimate, Node parent) {}
+    private static final int NO_PARENT = -1;
 
     private final Mode mode;
     private final BlockPos goal;
@@ -57,9 +60,16 @@ public final class RouteSearch {
     private final boolean diagonalGround;
     private final int maxDrop;
     private int expanded;
-    private final PriorityQueue<Node> frontier = new PriorityQueue<>(
-            Comparator.comparingInt(Node::estimate).thenComparing(Comparator.comparingInt(Node::cost).reversed()));
-    private final HashMap<BlockPos, Integer> best = new HashMap<>();
+    // Node storage: position, accumulated cost, cost plus heuristic and parent index.
+    private BlockPos[] positions = new BlockPos[64];
+    private int[] costs = new int[64];
+    private int[] estimates = new int[64];
+    private int[] parents = new int[64];
+    private int nodes;
+    // Open set: a binary heap of node indices ordered like the original PriorityQueue comparator.
+    private int[] heap = new int[64];
+    private int open;
+    private final Long2IntOpenHashMap best = new Long2IntOpenHashMap(64);
     private List<BlockPos> path = List.of();
     private Status status = Status.SEARCHING;
     /** Frontier entries removed so far; read by the movement diagnostics counters. */
@@ -94,9 +104,10 @@ public final class RouteSearch {
             throw new IllegalArgumentException("Invalid route bounds");
         }
         this.limit = limit;
+        best.defaultReturnValue(Integer.MAX_VALUE);
         start = start.immutable();
-        best.put(start, 0);
-        frontier.add(new Node(start, 0, heuristic(start), null));
+        best.put(start.asLong(), 0);
+        push(node(start, 0, heuristic(start), NO_PARENT));
     }
 
     public Status advance(int work) {
@@ -104,22 +115,26 @@ public final class RouteSearch {
             throw new IllegalArgumentException("Work must be positive");
         }
         while (work-- > 0 && status == Status.SEARCHING) {
-            var current = frontier.poll();
+            int current = poll();
             polled++;
-            if (current == null) {
+            if (current < 0) {
                 finish(Status.UNREACHABLE);
                 break;
             }
-            if (current.cost() != best.get(current.pos())) {
+            var pos = positions[current];
+            if (costs[current] != best.get(pos.asLong())) {
                 continue;
             }
-            if (current.pos().equals(goal)) {
-                var result = new ArrayList<BlockPos>();
-                for (var node = current; node.parent() != null; node = node.parent()) {
-                    result.add(node.pos());
+            if (pos.equals(goal)) {
+                int length = 0;
+                for (int node = current; parents[node] != NO_PARENT; node = parents[node]) {
+                    length++;
                 }
-                Collections.reverse(result);
-                path = List.copyOf(result);
+                var result = new BlockPos[length];
+                for (int node = current; parents[node] != NO_PARENT; node = parents[node]) {
+                    result[--length] = positions[node];
+                }
+                path = List.of(result);
                 finish(Status.FOUND);
             } else {
                 expand(current);
@@ -128,9 +143,9 @@ public final class RouteSearch {
         return status;
     }
 
-    private void expand(Node current) {
+    private void expand(int current) {
         expanded++;
-        var pos = current.pos();
+        var pos = positions[current];
         int count = mode == Mode.GROUND ? 4 : 6;
         for (int i = 0; i < count && status == Status.SEARCHING; i++) {
             var next = pos.offset(DX[i], DY[i], DZ[i]);
@@ -161,30 +176,100 @@ public final class RouteSearch {
         }
     }
 
-    private boolean offer(Node from, BlockPos next) {
+    private boolean offer(int from, BlockPos next) {
         int edge = terrain.applyAsInt(next);
-        if (edge <= 0 || !edgeAllowed.test(from.pos(), next)) {
+        var origin = positions[from];
+        if (edge <= 0 || !edgeAllowed.test(origin, next)) {
             return false;
         }
         int step = 1;
         if (diagonalGround) {
-            boolean diagonal = next.getX() != from.pos().getX() && next.getZ() != from.pos().getZ();
-            if (diagonal && (terrain.applyAsInt(new BlockPos(next.getX(), next.getY(), from.pos().getZ())) <= 0
-                    || terrain.applyAsInt(new BlockPos(from.pos().getX(), next.getY(), next.getZ())) <= 0)) {
+            boolean diagonal = next.getX() != origin.getX() && next.getZ() != origin.getZ();
+            if (diagonal && (terrain.applyAsInt(new BlockPos(next.getX(), next.getY(), origin.getZ())) <= 0
+                    || terrain.applyAsInt(new BlockPos(origin.getX(), next.getY(), next.getZ())) <= 0)) {
                 return false;
             }
             step = diagonal ? 14 : 10;
         }
-        int cost = from.cost() + Math.min(edge, 255) * step;
-        if (cost < best.getOrDefault(next, Integer.MAX_VALUE)) {
-            if (frontier.size() >= limit || (best.size() >= limit && !best.containsKey(next))) {
+        int cost = costs[from] + Math.min(edge, 255) * step;
+        long key = next.asLong();
+        int known = best.get(key);
+        if (cost < known) {
+            if (open >= limit || (best.size() >= limit && known == Integer.MAX_VALUE && !best.containsKey(key))) {
                 finish(Status.LIMIT);
             } else {
-                best.put(next, cost);
-                frontier.add(new Node(next, cost, cost + heuristic(next), from));
+                best.put(key, cost);
+                push(node(next, cost, cost + heuristic(next), from));
             }
         }
         return true;
+    }
+
+    private int node(BlockPos pos, int cost, int estimate, int parent) {
+        if (nodes == positions.length) {
+            int size = nodes * 2;
+            positions = Arrays.copyOf(positions, size);
+            costs = Arrays.copyOf(costs, size);
+            estimates = Arrays.copyOf(estimates, size);
+            parents = Arrays.copyOf(parents, size);
+        }
+        positions[nodes] = pos;
+        costs[nodes] = cost;
+        estimates[nodes] = estimate;
+        parents[nodes] = parent;
+        return nodes++;
+    }
+
+    /** Orders like the original comparator: lower estimate first, then higher cost. */
+    private int compare(int a, int b) {
+        int order = Integer.compare(estimates[a], estimates[b]);
+        return order != 0 ? order : Integer.compare(costs[b], costs[a]);
+    }
+
+    // push and poll follow java.util.PriorityQueue's siftUp and siftDown step by step.
+    private void push(int node) {
+        if (open == heap.length) {
+            heap = Arrays.copyOf(heap, open * 2);
+        }
+        int k = open++;
+        while (k > 0) {
+            int parent = (k - 1) >>> 1;
+            int e = heap[parent];
+            if (compare(node, e) >= 0) {
+                break;
+            }
+            heap[k] = e;
+            k = parent;
+        }
+        heap[k] = node;
+    }
+
+    private int poll() {
+        if (open == 0) {
+            return -1;
+        }
+        int result = heap[0];
+        int n = --open;
+        int x = heap[n];
+        if (n > 0) {
+            int k = 0;
+            int half = n >>> 1;
+            while (k < half) {
+                int child = (k << 1) + 1;
+                int c = heap[child];
+                int right = child + 1;
+                if (right < n && compare(c, heap[right]) > 0) {
+                    c = heap[child = right];
+                }
+                if (compare(x, c) <= 0) {
+                    break;
+                }
+                heap[k] = c;
+                k = child;
+            }
+            heap[k] = x;
+        }
+        return result;
     }
 
     private int heuristic(BlockPos pos) {
@@ -218,8 +303,10 @@ public final class RouteSearch {
 
     private void finish(Status result) {
         status = result;
-        frontier.clear();
+        open = 0;
         best.clear();
+        positions = null;
+        costs = estimates = parents = heap = null;
     }
 
     public List<BlockPos> path() {
