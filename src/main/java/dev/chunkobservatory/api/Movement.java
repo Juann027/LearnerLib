@@ -7,6 +7,7 @@ import java.util.function.ToIntFunction;
 
 import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
@@ -145,6 +146,9 @@ public final class Movement {
                 this.mode = mode;
                 model = null;
                 state = State.PLANNING;
+            } else if (!goal.equals(this.goal)) {
+                // A new goal must not be steered toward the old route's waypoint while deferred.
+                steerTarget = null;
             }
             this.goal = goal.immutable();
             return state;
@@ -777,34 +781,39 @@ public final class Movement {
         }
     }
 
-    /** Loaded-chunk view of a server level for the terrain model. Never loads or generates chunks. */
     /**
      * Loaded chunks already looked up during the current server tick, shared by every driver on the
      * server thread. Route checks of neighbouring agents read the same few chunks many times per
      * tick; each vanilla lookup goes through the chunk source's own four-entry cache and map. Only
-     * loaded chunks are kept, the table is emptied when the server tick changes, and
-     * {@link #releaseChunks()} drops every reference at the end of the runtime's tick, so no chunk
-     * outlives the tick that read it.
+     * loaded chunks are kept, each entry belongs to one level so agents in several dimensions share
+     * the table, and every entry is dropped when the server tick changes, when the mod sees a chunk
+     * or level unload, and at the end of each server tick ({@link #releaseChunks()}), so no chunk
+     * reference outlives the tick or the chunk. A kept chunk is answered only while it is still a
+     * full chunk, so a chunk whose ticket is dropped during the tick reads as unloaded, as the
+     * vanilla lookup does. Calls from any other thread bypass the table.
      */
     static final class TickChunks {
         private static final int SIZE = 512;
         private static final long[] keys = new long[SIZE];
         private static final LevelChunk[] chunks = new LevelChunk[SIZE];
-        private static ServerLevel level;
+        private static final ServerLevel[] levels = new ServerLevel[SIZE];
         private static int tick = Integer.MIN_VALUE;
         private static int stored;
         static long lookups, hits;
 
         static LevelChunk get(ServerLevel from, int x, int z) {
-            int now = from.getServer().getTickCount();
-            if (from != level || now != tick) {
+            var server = from.getServer();
+            if (!server.isSameThread()) {
+                return from.getChunkSource().getChunkNow(x, z);
+            }
+            int now = server.getTickCount();
+            if (now != tick) {
                 clear();
-                level = from;
                 tick = now;
             }
             lookups++;
             long key = ChunkPos.asLong(x, z);
-            int slot = (int) (HashCommon.mix(key) & (SIZE - 1));
+            int slot = (int) (HashCommon.mix(key ^ System.identityHashCode(from)) & (SIZE - 1));
             for (int probe = 0; probe < 8; probe++) {
                 int i = (slot + probe) & (SIZE - 1);
                 var known = chunks[i];
@@ -812,14 +821,22 @@ public final class Movement {
                     var loaded = from.getChunkSource().getChunkNow(x, z);
                     if (loaded != null && stored < SIZE / 2) {
                         keys[i] = key;
+                        levels[i] = from;
                         chunks[i] = loaded;
                         stored++;
                     }
                     return loaded;
                 }
-                if (keys[i] == key) {
-                    hits++;
-                    return known;
+                if (keys[i] == key && levels[i] == from) {
+                    if (known.getFullStatus().isOrAfter(FullChunkStatus.FULL)) {
+                        hits++;
+                        return known;
+                    }
+                    // The chunk stopped being a full loaded chunk during this tick (its ticket was
+                    // removed or it is unloading), so the vanilla lookup now answers null. Rare.
+                    clear();
+                    tick = now;
+                    return from.getChunkSource().getChunkNow(x, z);
                 }
             }
             return from.getChunkSource().getChunkNow(x, z);
@@ -828,20 +845,41 @@ public final class Movement {
         static void clear() {
             if (stored > 0) {
                 java.util.Arrays.fill(chunks, null);
+                java.util.Arrays.fill(levels, null);
                 stored = 0;
             }
-            level = null;
             tick = Integer.MIN_VALUE;
+        }
+
+        static int held() {
+            return stored;
+        }
+
+        /** A level with entries in the table, or null when it is empty. */
+        static ServerLevel anyLevel() {
+            if (stored == 0) {
+                return null;
+            }
+            for (var level : levels) {
+                if (level != null) {
+                    return level;
+                }
+            }
+            return null;
         }
     }
 
     /**
-     * Drops the chunk references that drivers looked up during this tick (since 2.2.0). The runtime
-     * calls it at the end of every tick; code that advances drivers outside the runtime may call it
-     * after its own batch. Server thread only.
+     * Drops the chunk references that drivers looked up during this tick (since 2.2.0). The mod calls
+     * it at the end of every server tick and whenever a chunk or level unloads, whether or not the
+     * runtime is in use; code that advances drivers outside the runtime may also call it after its
+     * own batch. Server thread only; calls from other threads are ignored.
      */
     public static void releaseChunks() {
-        TickChunks.clear();
+        var level = TickChunks.anyLevel();
+        if (level == null || level.getServer().isSameThread()) {
+            TickChunks.clear();
+        }
     }
 
     /** Chunk lookups by drivers and how many were answered from this tick's table; only grow. */
@@ -849,6 +887,7 @@ public final class Movement {
         return new long[]{TickChunks.lookups, TickChunks.hits};
     }
 
+    /** Loaded-chunk view of a server level for the terrain model. Never loads or generates chunks. */
     static final class LevelVolume implements TerrainModel.Volume {
         final ServerLevel level;
         private LevelChunk chunk;
