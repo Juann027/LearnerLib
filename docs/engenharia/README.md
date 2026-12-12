@@ -12,6 +12,7 @@ comando, commit e ambiente), o que foi **estimado** e o que é **teórico**.
 | [LINHA_DE_BASE_2_1_7.md](LINHA_DE_BASE_2_1_7.md) | Números verificados da 2.1.7 no CI |
 | [RESULTADOS_NAVEGACAO.md](RESULTADOS_NAVEGACAO.md) | Otimizações medidas sobre a 2.1.7, decisões e perfil |
 | [RESULTADOS_2_2_0.md](RESULTADOS_2_2_0.md) | A 2.2.0 contra a 2.1.7 e as otimizações portadas para a 2.2.0 |
+| [RESULTADOS_GRUPOS_E_CHUNKS.md](RESULTADOS_GRUPOS_E_CHUNKS.md) | Contatos com paredes, custo das buscas em grupo e leitura de chunks por tick |
 
 Os resultados brutos de cada execução ficam nos logs e artefatos do workflow `CI` e do workflow
 `Compare` no GitHub Actions. As tabelas destes documentos citam o run de origem.
