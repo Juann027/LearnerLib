@@ -90,6 +90,8 @@ public final class Movement {
     public static final class Driver {
         private static final int SEARCH_LIMIT = 384;
         private static final int REPAIR_LIMIT = 160;
+        /** Squared distance at which a turning waypoint counts as reached when its corner is not clear. */
+        private static final double TURN_REACH = 0.09;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -542,7 +544,8 @@ public final class Movement {
             doorRefused = false;
             BlockPos next = path.get(index);
             Vec3 target = waypoint(next);
-            if (mob.position().distanceToSqr(target) < 0.40) {
+            double reach = mob.position().distanceToSqr(target);
+            if (reach < 0.40 && (reach < TURN_REACH || !turnsHere(level))) {
                 index++;
                 age = 0;
                 if (index == path.size()) {
@@ -727,6 +730,31 @@ public final class Movement {
         }
 
         /** Check the swept horizontal footprint, including the floor under every crossed column. */
+        /**
+         * Whether leaving the current waypoint now would cut a corner (since 2.2.0): the route turns
+         * here and the body's sweep from where the mob stands to the following waypoint is not clear.
+         * Leaving a turn early made mobs walk their side into the wall they were going around; the
+         * mob then keeps heading for the turn's own cell until it is within {@link #TURN_REACH} or
+         * the diagonal sweep is clear. Straight runs, other modes and the last waypoint are unchanged.
+         */
+        private boolean turnsHere(ServerLevel level) {
+            if (mode != RouteSearch.Mode.GROUND || index + 1 >= path.size()) {
+                return false;
+            }
+            var here = path.get(index);
+            var after = path.get(index + 1);
+            var before = index > 0 ? path.get(index - 1) : origin;
+            if (before == null) {
+                return false;
+            }
+            int ax = here.getX() - before.getX(), az = here.getZ() - before.getZ();
+            int bx = after.getX() - here.getX(), bz = after.getZ() - here.getZ();
+            if (ax == bx && az == bz) {
+                return false;
+            }
+            return !walkableSegment(after);
+        }
+
         private boolean walkableSegment(BlockPos end) {
             if (mob.blockPosition().getY() != end.getY() || !mob.onGround()
                     || Math.abs(end.getX() + 0.5 + model.offset - mob.getX()) > 5
