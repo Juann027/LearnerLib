@@ -122,3 +122,51 @@ jobs:
             build/ci/
             run/crash-reports/
           if-no-files-found: ignore
+
+  navigation-workload:
+    name: Navigation workload (${{ matrix.mode }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wander, converge]
+    env:
+      OBS_WORK_MODE: ${{ matrix.mode }}
+      OBS_BENCH_COUNTS: '0,25,100,250,500,1000'
+      REPETITIONS: ${{ github.event.inputs.repetitions || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Warmup run (discarded)
+        run: OBS_BENCH_RUN=warmup OBS_BENCH_COUNTS=100 ci/run-server.sh 900 build/ci/work-warmup.log "OBS_WORK_DONE" -I benchmarks/workload.gradle || true
+      - name: Measured runs
+        run: |
+          for i in $(seq 1 "$REPETITIONS"); do
+            OBS_BENCH_RUN="r$i" ci/run-server.sh 1500 "build/ci/work-r$i.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
+          done
+      - name: Profiled run (JFR, not part of the statistics)
+        run: |
+          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=500 OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
+            ci/run-server.sh 900 build/ci/work-jfr.log "OBS_WORK_DONE" -I ci/jfr.gradle -I benchmarks/workload.gradle
+      - name: Summarize
+        run: |
+          python3 -I benchmarks/tools/summarize_workload.py build/ci/work build/ci/work-r*.log | tee build/ci/work/summary.md
+          { echo "## Navigation workload, $OBS_WORK_MODE ($REPETITIONS runs, medians)"; cat build/ci/work/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          for view in hot-methods gc-pauses allocation-by-class allocation-by-site cpu-load; do
+            jfr view --width 220 "$view" build/ci/workload.jfr > "build/ci/work/jfr-$view.txt" 2>&1 || true
+          done
+          { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/work/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigation-workload-${{ matrix.mode }}
+          path: |
+            build/ci/
+            run/crash-reports/
+          if-no-files-found: ignore

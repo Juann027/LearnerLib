@@ -29,6 +29,18 @@ if grep -qF "$marker" "$log_file"; then
     exit 0
 fi
 
-echo "FAIL: '$marker' not found (gradle exit $status). Last log lines:"
-tail -n 120 "$log_file"
+echo "FAIL: '$marker' not found (gradle exit $status)."
+echo "--- OBS lines ---"
+grep -F 'OBS_' "$log_file" | tail -n 40 || true
+echo "--- errors ---"
+grep -nE 'ERROR|FATAL|Exception|AssertionError|Caused by' "$log_file" | head -n 40 || true
+for report in run/crash-reports/*.txt; do
+    [ -f "$report" ] || continue
+    echo "--- crash report $report (head) ---"
+    head -n 60 "$report"
+    echo "--- server thread ---"
+    grep -A 45 '"Server thread"' "$report" | head -n 50 || true
+done
+echo "--- last log lines ---"
+tail -n 40 "$log_file"
 exit 1

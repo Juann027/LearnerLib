@@ -28,6 +28,28 @@ public final class Movement {
 
     public enum State { IDLE, PLANNING, MOVING, ARRIVED, BLOCKED }
 
+    /**
+     * Cumulative navigation counters of every {@link Driver} on the server thread, for diagnostics and
+     * benchmarks. Values only grow; subtract two snapshots to measure an interval.
+     *
+     * @param searches route searches started, including the cardinal retry after a node limit
+     * @param slices calls that advanced a search
+     * @param polled frontier entries removed by those searches
+     * @param samples terrain samples requested by searches
+     * @param sampleHits samples answered from the per-search cache
+     * @param found searches that produced a route
+     * @param failed searches that ended unreachable or at the node limit
+     */
+    public record Counters(long searches, long slices, long polled, long samples, long sampleHits, long found,
+                           long failed) {}
+
+    private static long searches, slices, polled, sampleCalls, sampleHits, found, failed;
+
+    /** Reads the counters. Call from the server thread that runs the drivers. */
+    public static Counters counters() {
+        return new Counters(searches, slices, polled, sampleCalls, sampleHits, found, failed);
+    }
+
     /** Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl. */
     public static final class Driver {
         private final Mob mob;
@@ -118,8 +140,12 @@ public final class Movement {
                 state = State.PLANNING;
             }
             int slice = Math.clamp(work, 1, 32);
+            long before = search.polled;
             var result = search.advance(slice);
+            slices++;
+            polled += search.polled - before;
             if (result == RouteSearch.Status.LIMIT && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
+                failed++;
                 cardinalRetry = true;
                 clearSamples();
                 search = beginSearch(level);
@@ -131,6 +157,7 @@ public final class Movement {
                 search = null;
                 clearSamples();
                 if (result == RouteSearch.Status.FOUND) {
+                    found++;
                     if (path.isEmpty() && mob.position().distanceToSqr(waypoint(level, plannedGoal)) >= 0.40) {
                         path = List.of(plannedGoal);
                     }
@@ -139,6 +166,7 @@ public final class Movement {
                         advancePath(level);
                     }
                 } else {
+                    failed++;
                     state = State.BLOCKED;
                 }
             }
@@ -146,6 +174,7 @@ public final class Movement {
         }
 
         private RouteSearch beginSearch(ServerLevel level) {
+            searches++;
             var start = mob.blockPosition();
             if (mode == RouteSearch.Mode.GROUND && bodyRadius == 0) {
                 // RouteSearch does not query terrain at the starting node.
@@ -376,7 +405,9 @@ public final class Movement {
         private int sample(ServerLevel level, BlockPos pos) {
             long packed = pos.asLong();
             byte cached = samples.get(packed);
+            sampleCalls++;
             if (cached != 0) {
+                sampleHits++;
                 return cached == 1 ? 0 : 1;
             }
             boolean ground = mode == RouteSearch.Mode.GROUND;
