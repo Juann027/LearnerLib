@@ -430,7 +430,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         nanos = System.nanoTime() - start;
         pressure(backlogged);
-        adapt(backlogged);
+        adapt(backlogged && adaptive != null && tick - due.first().due >= adaptive.targetWaitTicks());
     }
 
     /** Called when a server tick starts, so whole-tick time can steer the adaptive limits. */
@@ -455,7 +455,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     }
 
     /**
-     * Additive increase while agents wait and the tick has headroom, a cut by a quarter (then a
+     * Additive increase while agents wait past the target and the tick has headroom, a cut by a quarter (then a
      * short pause) when the smoothed tick passes the target, and a slow return to the base limits
      * after 40 ticks without waiting agents. The measured tick covers this tick up to the end of
      * the scheduler's work, which includes the world and entity ticks before it.

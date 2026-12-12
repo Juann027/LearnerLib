@@ -111,9 +111,12 @@ public final class WorkloadBenchmark {
             var parts = LIMITS.substring("adaptive:".length()).split(",");
             try {
                 var adaptive = Class.forName("dev.chunkobservatory.api.Observatory$Adaptive");
-                Object value = adaptive.getConstructor(Observatory.Limits.class, long.class).newInstance(
-                        new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim())),
-                        Long.parseLong(parts[2].trim()));
+                var ceiling = new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim()));
+                long target = Long.parseLong(parts[2].trim());
+                Object value = parts.length > 3
+                        ? adaptive.getConstructor(Observatory.Limits.class, long.class, int.class)
+                                .newInstance(ceiling, target, Integer.parseInt(parts[3].trim()))
+                        : adaptive.getConstructor(Observatory.Limits.class, long.class).newInstance(ceiling, target);
                 Observatory.class.getMethod("adaptive", adaptive).invoke(api, value);
             } catch (ReflectiveOperationException absent) {
                 System.out.println("OBS_WORK_NOTE this build has no adaptive limits");

@@ -52,19 +52,29 @@ public interface Observatory {
                     double callbackUse, double budgetUse, boolean degraded, int callbackLimit, long budgetLimit) {}
 
     /**
-     * Opt-in adaptive limits (since 2.2.0). While agents are left waiting and the measured server
-     * tick stays below {@code targetTickNanos}, the scheduler raises its per-tick limits step by step
-     * from {@link #limits()} toward {@code ceiling}; when the tick goes over the target it cuts them
-     * back quickly, and after a quiet spell it returns to {@link #limits()}. Off unless set.
+     * Opt-in adaptive limits (since 2.2.0). While the agent that has waited longest has waited at
+     * least {@code targetWaitTicks} past its due tick, and the measured server tick stays below
+     * 85% of {@code targetTickNanos}, the scheduler raises its per-tick limits step by step from
+     * {@link #limits()} toward {@code ceiling}. When the tick goes over the target it cuts them by
+     * a quarter; when waits stay short it lowers them slowly back toward {@link #limits()}.
+     * Off unless set.
      */
-    record Adaptive(Limits ceiling, long targetTickNanos) {
+    record Adaptive(Limits ceiling, long targetTickNanos, int targetWaitTicks) {
         public Adaptive {
             java.util.Objects.requireNonNull(ceiling);
             if (targetTickNanos < 1_000_000 || targetTickNanos > 200_000_000) {
                 throw new IllegalArgumentException("Target tick must be 1-200 ms");
             }
+            if (targetWaitTicks < 1 || targetWaitTicks > 100) {
+                throw new IllegalArgumentException("Target wait must be 1-100 ticks");
+            }
+        }
+
+        public Adaptive(Limits ceiling, long targetTickNanos) {
+            this(ceiling, targetTickNanos, 3);
         }
     }
+
     /**
      * Scheduler counters since server start (since 2.2.0). {@code decisions} counts completed program
      * ticks, {@code movementSteps} driver advances; {@code callbacks} in {@link Stats} counts both.

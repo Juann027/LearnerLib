@@ -18,6 +18,7 @@ final class ObservatoryConfig {
     static final ModConfigSpec.IntValue ADAPTIVE_BUDGET_MICROS;
     static final ModConfigSpec.IntValue ADAPTIVE_MAX_CALLBACKS;
     static final ModConfigSpec.IntValue ADAPTIVE_TARGET_MICROS;
+    static final ModConfigSpec.IntValue ADAPTIVE_TARGET_WAIT;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -48,6 +49,9 @@ final class ObservatoryConfig {
         ADAPTIVE_TARGET_MICROS = builder
                 .comment("Server tick time that adaptive limits keep under, in microseconds (50000 is one tick at 20 TPS).")
                 .defineInRange("adaptiveTargetTickMicros", 40_000, 1000, 200_000);
+        ADAPTIVE_TARGET_WAIT = builder
+                .comment("Adaptive limits rise only while some agent has waited at least this many ticks past its turn.")
+                .defineInRange("adaptiveTargetWaitTicks", 3, 1, 100);
         builder.pop();
         SPEC = builder.build();
     }
@@ -62,7 +66,7 @@ final class ObservatoryConfig {
             runtime.degradation(DEGRADATION.get());
             runtime.adaptive(ADAPTIVE.get() ? new Observatory.Adaptive(new Observatory.Limits(
                     ADAPTIVE_BUDGET_MICROS.get() * 1000L, ADAPTIVE_MAX_CALLBACKS.get()),
-                    ADAPTIVE_TARGET_MICROS.get() * 1000L) : null);
+                    ADAPTIVE_TARGET_MICROS.get() * 1000L, ADAPTIVE_TARGET_WAIT.get()) : null);
         } catch (IllegalStateException notLoaded) {
             error.accept("Chunk Observatory config not loaded; using built-in scheduler defaults", notLoaded);
         }
