@@ -5,6 +5,7 @@ name: Compare
 on:
   push:
     branches: ['phase/navigation-performance']
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
     inputs:
       base:

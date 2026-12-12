@@ -110,7 +110,7 @@ uma **estimativa derivada**, não uma medição direta.
 
 **Leitura honesta:** não há superioridade clara de custo. Por chegada, os dois ficam a ±20% um do
 outro, e o sinal muda conforme o cenário; uma execução não pareada não separa diferenças desse
-tamanho do ruído. O que aparece com consistência: o vanilla falha em 10 a 40% das tentativas
+tamanho do ruído. O que aparece com consistência: o vanilla falha em cerca de 10% (wander) a 30% (converge) das tentativas
 (termina a rota a mais de 1,5 bloco do objetivo), o LearnerLib não registrou falhas, e o pior tick
 (p99) do vanilla em grupos (`converge`) é cerca de o dobro do LearnerLib com 500 e 1000 agentes.
 
