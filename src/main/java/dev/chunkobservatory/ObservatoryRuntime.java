@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -55,6 +56,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private final BiConsumer<String, Throwable> error;
     final RecentActivity recent = new RecentActivity();
     private final IdentityHashMap<Mob, Managed> agents = new IdentityHashMap<>();
+    /** Walking agents in deep fluid, kept afloat every tick whatever the serve limits (bounded by the agents). */
+    private final java.util.ArrayList<Managed> afloat = new java.util.ArrayList<>();
     // Stable insertion order coalesces repeated requests and bounds the queue by attached agents.
     private final LinkedHashSet<Managed> wakes = new LinkedHashSet<>();
     private boolean serveWake = true;
@@ -147,6 +150,10 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         due.remove(agent);
         wakes.remove(agent);
+        if (agent.afloat) {
+            afloat.remove(agent);
+            agent.afloat = false;
+        }
         if (agent.steering) {
             // Without a backlog steerAll() may not run for a long time; drop the reference now so
             // a detached agent and its mob are not kept alive by the steering list.
@@ -341,6 +348,28 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         return new Stats(agents.size(), callbacks, nanos, deferred, paths.getQueue().size(), rejected);
     }
 
+    /**
+     * True for a walking body in lava or deeper in water than it can stand. It must keep jumping,
+     * as vanilla FloatGoal does, or it sinks to the floor and drowns. Swimmers and flyers are left
+     * to their own movement.
+     */
+    private static boolean sinks(Mob mob) {
+        return !mob.isNoGravity() && !(mob.getNavigation() instanceof WaterBoundPathNavigation)
+                && (mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold());
+    }
+
+    private void floatAll() {
+        for (int i = afloat.size() - 1; i >= 0; i--) {
+            var agent = afloat.get(i);
+            if (agents.get(agent.mob) != agent || !agent.mob.isAlive() || !sinks(agent.mob)) {
+                agent.afloat = false;
+                afloat.remove(i);
+            } else {
+                agent.mob.getJumpControl().jump();
+            }
+        }
+    }
+
     boolean hasAgents() {
         return !agents.isEmpty();
     }
@@ -348,6 +377,9 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     void runTick() {
         callbacks = 0;
         engaged = 0;
+        if (!afloat.isEmpty()) {
+            floatAll();
+        }
         if (due.isEmpty() || due.first().due > tick) {
             if (backlogged) {
                 // A tick between backlogged serves: deferred routes keep their heading.
@@ -410,10 +442,12 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                     // count ran out, they just spread each search over more waits in the queue.
                     var state = agent.movement.advance(agent.level, backlogged && timeBound ? 4 : 12);
                     movementSteps++;
-                    // A body afloat in deep fluid is served every tick, or it sinks between decisions.
-                    boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING
-                            || agent.mob.isInLava() || agent.mob.isInWater()
-                            && agent.mob.getFluidHeight(FluidTags.WATER) > agent.mob.getFluidJumpThreshold();
+                    boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
+                    if (!agent.afloat && sinks(agent.mob)) {
+                        // Kept afloat every tick from now on, served or not, or it sinks between serves.
+                        agent.afloat = true;
+                        afloat.add(agent);
+                    }
                     long nextMovement = tick + (backlogged ? 2 : 1);
                     schedule(agent, active ? Math.min(agent.nextDecision, nextMovement) : agent.nextDecision);
                 }
@@ -787,6 +821,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         long engagedUntil;
         boolean near;
         boolean steering;
+        boolean afloat;
         SpatialMemory memory;
         Adaptation adaptation;
         Map<ResourceLocation, Squad.Member> memberships;
