@@ -67,6 +67,13 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             new ArrayBlockingQueue<>(16), task -> new Thread(task, "chunk-observatory-path"));
     private Limits limits = new Limits(2_000_000, 256);
     private int maxAgents = DEFAULT_MAX_AGENTS;
+    private Adaptive adaptive;
+    /** How far the adaptive limits have moved from {@link #limits} toward the ceiling, 0 to 1. */
+    private double adaptiveLevel;
+    private int quietTicks, cutCooldown;
+    /** Start of the current server tick and a smoothed measure of whole ticks, in nanoseconds. */
+    private long tickStart;
+    private double smoothedTick;
     long tick;
     private long order;
     private int callbacks;
@@ -220,12 +227,27 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         this.maxAgents = maxAgents;
     }
 
+    @Override public Adaptive adaptive() {
+        checkThread();
+        return adaptive;
+    }
+
+    @Override public void adaptive(Adaptive adaptive) {
+        checkThread();
+        this.adaptive = adaptive;
+        adaptiveLevel = 0;
+        quietTicks = 0;
+        cutCooldown = 0;
+        smoothedTick = 0;
+    }
+
     @Override public Capacity capacity() {
         checkThread();
         int waiting = due.countDue(tick);
         long oldest = !due.isEmpty() && due.first().due <= tick ? tick - due.first().due : 0;
         return new Capacity(agents.size(), maxAgents, Math.max(0, maxAgents - agents.size()), callbacks, waiting,
-                oldest, callbacks / (double) limits.maxCallbacks(), nanos / (double) limits.budgetNanos(), degraded);
+                oldest, callbacks / (double) callbackLimit(), nanos / (double) budgetLimit(), degraded,
+                callbackLimit(), budgetLimit());
     }
 
     @Override public Metrics metrics() {
@@ -337,8 +359,10 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             return;
         }
         long start = System.nanoTime();
-        while (!due.isEmpty() && due.first().due <= tick && callbacks < limits.maxCallbacks()
-                && System.nanoTime() - start < limits.budgetNanos()) {
+        int callbackLimit = callbackLimit();
+        long budgetLimit = budgetLimit();
+        while (!due.isEmpty() && due.first().due <= tick && callbacks < callbackLimit
+                && System.nanoTime() - start < budgetLimit) {
             Managed agent;
             if (serveWake && !wakes.isEmpty() && wakes.getFirst().wakeTick <= tick) {
                 var oldest = due.first();
@@ -401,6 +425,62 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         nanos = System.nanoTime() - start;
         pressure(backlogged);
+        adapt(backlogged);
+    }
+
+    /** Called when a server tick starts, so whole-tick time can steer the adaptive limits. */
+    void beginServerTick() {
+        tickStart = System.nanoTime();
+    }
+
+    private int callbackLimit() {
+        if (adaptive == null || adaptiveLevel <= 0) {
+            return limits.maxCallbacks();
+        }
+        int ceiling = Math.max(limits.maxCallbacks(), adaptive.ceiling().maxCallbacks());
+        return limits.maxCallbacks() + (int) Math.round(adaptiveLevel * (ceiling - limits.maxCallbacks()));
+    }
+
+    private long budgetLimit() {
+        if (adaptive == null || adaptiveLevel <= 0) {
+            return limits.budgetNanos();
+        }
+        long ceiling = Math.max(limits.budgetNanos(), adaptive.ceiling().budgetNanos());
+        return limits.budgetNanos() + Math.round(adaptiveLevel * (ceiling - limits.budgetNanos()));
+    }
+
+    /**
+     * Additive increase while agents wait and the tick has headroom, a cut by a quarter (then a
+     * short pause) when the smoothed tick passes the target, and a slow return to the base limits
+     * after 40 ticks without waiting agents. The measured tick covers this tick up to the end of
+     * the scheduler's work, which includes the world and entity ticks before it.
+     */
+    private void adapt(boolean waiting) {
+        if (adaptive == null) {
+            return;
+        }
+        if (tickStart != 0) {
+            long elapsed = System.nanoTime() - tickStart;
+            smoothedTick = smoothedTick == 0 ? elapsed : smoothedTick * 0.8 + elapsed * 0.2;
+        }
+        if (cutCooldown > 0) {
+            cutCooldown--;
+        }
+        long target = adaptive.targetTickNanos();
+        if (smoothedTick > target) {
+            if (cutCooldown == 0 && adaptiveLevel > 0) {
+                adaptiveLevel = adaptiveLevel < 0.02 ? 0 : adaptiveLevel * 0.75;
+                cutCooldown = 5;
+            }
+            quietTicks = 0;
+        } else if (waiting) {
+            quietTicks = 0;
+            if (cutCooldown == 0 && smoothedTick < target * 0.85) {
+                adaptiveLevel = Math.min(1, adaptiveLevel + 1 / 64.0);
+            }
+        } else if (++quietTicks > 40) {
+            adaptiveLevel = Math.max(0, adaptiveLevel - 1 / 128.0);
+        }
     }
 
     /** Time spent in {@link #steerAll}, its calls and the agents it visited; only grow (diagnostics). */

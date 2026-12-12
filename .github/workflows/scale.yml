@@ -19,7 +19,7 @@ on:
         default: '2'
       limits:
         description: >-
-          Space-separated scheduler limits to compare, each "default" or "budgetNanos,maxCallbacks";
+          Space-separated scheduler limits to compare, each "default", "budgetNanos,maxCallbacks" or "adaptive:ceilingNanos,ceilingCallbacks,targetTickNanos";
           every repetition runs all of them in turn, so they share the runner's conditions
         default: 'default'
 

@@ -74,6 +74,11 @@ public final class ChunkObservatory {
         bus.addListener(this::starting);
         bus.addListener(this::stopping);
         bus.addListener(this::tick);
+        bus.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre event) -> {
+            if (runtime != null) {
+                runtime.beginServerTick();
+            }
+        });
         bus.addListener(this::logout);
         bus.addListener(this::playerClone);
         bus.addListener(this::worldSave);

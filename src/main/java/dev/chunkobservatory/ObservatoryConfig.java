@@ -14,6 +14,10 @@ final class ObservatoryConfig {
     static final ModConfigSpec.IntValue BUDGET_MICROS;
     static final ModConfigSpec.IntValue MAX_CALLBACKS;
     static final ModConfigSpec.BooleanValue DEGRADATION;
+    static final ModConfigSpec.BooleanValue ADAPTIVE;
+    static final ModConfigSpec.IntValue ADAPTIVE_BUDGET_MICROS;
+    static final ModConfigSpec.IntValue ADAPTIVE_MAX_CALLBACKS;
+    static final ModConfigSpec.IntValue ADAPTIVE_TARGET_MICROS;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -31,6 +35,19 @@ final class ObservatoryConfig {
         DEGRADATION = builder
                 .comment("Under sustained overload, slow the decisions of far, idle agents until the load clears.")
                 .define("degradation", false);
+        ADAPTIVE = builder
+                .comment("Raise the per-tick limits toward the adaptive ones while agents wait and the server",
+                        "tick stays under adaptiveTargetTickMicros; cut them back when it goes over.")
+                .define("adaptive", false);
+        ADAPTIVE_BUDGET_MICROS = builder
+                .comment("Highest per-tick time budget adaptive limits may reach, in microseconds.")
+                .defineInRange("adaptiveBudgetMicros", 8000, 50, 10_000);
+        ADAPTIVE_MAX_CALLBACKS = builder
+                .comment("Highest per-tick serve limit adaptive limits may reach.")
+                .defineInRange("adaptiveMaxCallbacks", 1024, 1, 2048);
+        ADAPTIVE_TARGET_MICROS = builder
+                .comment("Server tick time that adaptive limits keep under, in microseconds (50000 is one tick at 20 TPS).")
+                .defineInRange("adaptiveTargetTickMicros", 40_000, 1000, 200_000);
         builder.pop();
         SPEC = builder.build();
     }
@@ -43,6 +60,9 @@ final class ObservatoryConfig {
             runtime.maxAgents(MAX_AGENTS.get());
             runtime.limits(new Observatory.Limits(BUDGET_MICROS.get() * 1000L, MAX_CALLBACKS.get()));
             runtime.degradation(DEGRADATION.get());
+            runtime.adaptive(ADAPTIVE.get() ? new Observatory.Adaptive(new Observatory.Limits(
+                    ADAPTIVE_BUDGET_MICROS.get() * 1000L, ADAPTIVE_MAX_CALLBACKS.get()),
+                    ADAPTIVE_TARGET_MICROS.get() * 1000L) : null);
         } catch (IllegalStateException notLoaded) {
             error.accept("Chunk Observatory config not loaded; using built-in scheduler defaults", notLoaded);
         }

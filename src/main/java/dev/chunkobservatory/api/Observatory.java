@@ -49,7 +49,22 @@ public interface Observatory {
      * callback overran the budget). {@code freeSlots} is how many more agents may register.
      */
     record Capacity(int registered, int maxAgents, int freeSlots, int served, int waiting, long oldestWait,
-                    double callbackUse, double budgetUse, boolean degraded) {}
+                    double callbackUse, double budgetUse, boolean degraded, int callbackLimit, long budgetLimit) {}
+
+    /**
+     * Opt-in adaptive limits (since 2.2.0). While agents are left waiting and the measured server
+     * tick stays below {@code targetTickNanos}, the scheduler raises its per-tick limits step by step
+     * from {@link #limits()} toward {@code ceiling}; when the tick goes over the target it cuts them
+     * back quickly, and after a quiet spell it returns to {@link #limits()}. Off unless set.
+     */
+    record Adaptive(Limits ceiling, long targetTickNanos) {
+        public Adaptive {
+            java.util.Objects.requireNonNull(ceiling);
+            if (targetTickNanos < 1_000_000 || targetTickNanos > 200_000_000) {
+                throw new IllegalArgumentException("Target tick must be 1-200 ms");
+            }
+        }
+    }
     /**
      * Scheduler counters since server start (since 2.2.0). {@code decisions} counts completed program
      * ticks, {@code movementSteps} driver advances; {@code callbacks} in {@link Stats} counts both.
@@ -164,6 +179,16 @@ public interface Observatory {
      */
     default void maxAgents(int maxAgents) {
         throw new UnsupportedOperationException("This runtime has a fixed agent limit");
+    }
+
+    /** Adaptive limits, or null when off (since 2.2.0). */
+    default Adaptive adaptive() {
+        return null;
+    }
+
+    /** Turns adaptive limits on, or off with null (since 2.2.0). */
+    default void adaptive(Adaptive adaptive) {
+        throw new UnsupportedOperationException("Adaptive limits are not supported by this runtime");
     }
 
     /** Scheduler load right now (since 2.2.0). */

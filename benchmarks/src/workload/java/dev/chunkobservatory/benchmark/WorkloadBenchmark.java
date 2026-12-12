@@ -92,7 +92,7 @@ public final class WorkloadBenchmark {
     private static final ArrayList<Long> arrivalLatency = new ArrayList<>();
     private static long[] metricsStart = new long[4];
     /** Agents left due after each measured tick (sum and maximum) and the longest wait seen. */
-    private static long waitingSum, waitingMax, oldestWaitMax;
+    private static long waitingSum, waitingMax, oldestWaitMax, serveLimitSum;
     private static java.lang.reflect.Method capacity;
     private static boolean capacityLooked;
 
@@ -105,7 +105,20 @@ public final class WorkloadBenchmark {
         level.getGameRules().getRule(GameRules.RULE_MAX_ENTITY_CRAMMING).set(0, server);
         level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
         server.tickRateManager().setTickRate(100);
-        if (!LIMITS.isBlank()) {
+        if (LIMITS.startsWith("adaptive:")) {
+            // Default limits, raised by the runtime toward budgetNanos,maxCallbacks while agents
+            // wait and the server tick stays under targetNanos (builds with adaptive limits).
+            var parts = LIMITS.substring("adaptive:".length()).split(",");
+            try {
+                var adaptive = Class.forName("dev.chunkobservatory.api.Observatory$Adaptive");
+                Object value = adaptive.getConstructor(Observatory.Limits.class, long.class).newInstance(
+                        new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim())),
+                        Long.parseLong(parts[2].trim()));
+                Observatory.class.getMethod("adaptive", adaptive).invoke(api, value);
+            } catch (ReflectiveOperationException absent) {
+                System.out.println("OBS_WORK_NOTE this build has no adaptive limits");
+            }
+        } else if (!LIMITS.isBlank()) {
             var parts = LIMITS.split(",");
             api.limits(new Observatory.Limits(Long.parseLong(parts[0].trim()), Integer.parseInt(parts[1].trim())));
         }
@@ -134,7 +147,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -341,13 +354,13 @@ public final class WorkloadBenchmark {
         System.gc();
         var runtime = Runtime.getRuntime();
         long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
                 active ? starved : 0, latency.length == 0 ? 0 : latency[latency.length / 2],
                 latency.length == 0 ? 0 : latency[Math.min(latency.length - 1, (int) (latency.length * 0.95))],
-                waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax, retained,
+                waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax, retained, serveLimitSum / (double) SAMPLES,
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 
@@ -372,6 +385,11 @@ public final class WorkloadBenchmark {
             waitingSum += waiting;
             waitingMax = Math.max(waitingMax, waiting);
             oldestWaitMax = Math.max(oldestWaitMax, oldest);
+            try {
+                serveLimitSum += (int) type.getMethod("callbackLimit").invoke(snapshot);
+            } catch (NoSuchMethodException older) {
+                serveLimitSum += api.limits().maxCallbacks();
+            }
         } catch (ReflectiveOperationException | RuntimeException failed) {
             capacity = null;
         }
@@ -491,7 +509,7 @@ public final class WorkloadBenchmark {
             System.arraycopy(decisionsOf, 0, decisionsAtStart, 0, decisionsOf.length);
             arrivalLatency.clear();
             measuring = true;
-            waitingSum = waitingMax = oldestWaitMax = 0;
+            waitingSum = waitingMax = oldestWaitMax = serveLimitSum = 0;
             var metrics = api.metrics();
             metricsStart = new long[]{metrics.decisions(), metrics.movementSteps(), metrics.lateServes(), api.stats().deferredTicks()};
             if (lastX.length != mobs.size()) {
