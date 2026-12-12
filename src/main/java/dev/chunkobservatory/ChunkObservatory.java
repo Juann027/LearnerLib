@@ -44,6 +44,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -77,6 +78,14 @@ public final class ChunkObservatory {
         bus.addListener(this::worldSave);
         bus.addListener(this::entityLeave);
         bus.addListener(this::levelUnload);
+        // Shared driver chunk lookups never outlive the tick or the chunk, runtime or not. LOWEST runs
+        // after other mods' end-of-tick listeners that may advance drivers themselves.
+        bus.addListener(EventPriority.LOWEST, (ServerTickEvent.Post event) -> dev.chunkobservatory.api.Movement.releaseChunks());
+        bus.addListener((ChunkEvent.Unload event) -> {
+            if (event.getLevel() instanceof ServerLevel) {
+                dev.chunkobservatory.api.Movement.releaseChunks();
+            }
+        });
         bus.addListener(EventPriority.LOWEST, this::signal);
         bus.addListener(this::commands);
         bus.addListener(EventPriority.LOWEST, this::place);
@@ -100,6 +109,7 @@ public final class ChunkObservatory {
     }
 
     private void stopping(ServerStoppingEvent event) {
+        dev.chunkobservatory.api.Movement.releaseChunks();
         if (runtime != null) {
             RUNTIMES.remove(event.getServer());
             runtime.close();
@@ -131,7 +141,12 @@ public final class ChunkObservatory {
                 runtime.recent.leave(player.getUUID());
             }
         }
-        runtime.runTick();
+        try {
+            runtime.runTick();
+        } finally {
+            // Drivers share this tick's chunk lookups; no chunk reference outlives the tick.
+            dev.chunkobservatory.api.Movement.releaseChunks();
+        }
         if (++ticksSinceCheck >= SAVE_INTERVAL) {
             ticksSinceCheck = 0;
             tracker.flush();
@@ -158,6 +173,9 @@ public final class ChunkObservatory {
     }
 
     private void levelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel) {
+            dev.chunkobservatory.api.Movement.releaseChunks();
+        }
         if (runtime != null && event.getLevel() instanceof ServerLevel level) {
             runtime.unload(level);
         }

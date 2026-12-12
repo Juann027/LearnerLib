@@ -78,7 +78,9 @@ public final class WorkloadBenchmark {
     private static long entityNanos, entityStart;
     /** Horizontal distance walked by all pigs and pig-ticks that ended against a wall, per measured run. */
     private static double walked;
-    private static long wallTicks;
+    private static long wallTicks, wallMoving;
+    private static long[] chunkStart = new long[2];
+    private static long[] steerStart = new long[4];
     private static double[] lastX = new double[0], lastZ = new double[0];
 
     @SubscribeEvent
@@ -105,7 +107,7 @@ public final class WorkloadBenchmark {
         System.out.println("OBS_WORK count,mode,phase,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,tick_max_ms,"
                 + "ai_mean_ms,ai_p99_ms,callbacks,server_cpu_ms,allocated_mb,gc_count,gc_ms,heap_used_mb,"
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
-                + "entity_ms,walked,wall_ticks,run");
+                + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -250,6 +252,35 @@ public final class WorkloadBenchmark {
                 random.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1)));
     }
 
+    /** Shared chunk table counters when the build under test has them; zeros otherwise (base builds). */
+    private static long[] chunkLookups() {
+        try {
+            return (long[]) Movement.class.getMethod("chunkLookups").invoke(null);
+        } catch (ReflectiveOperationException absent) {
+            return new long[2];
+        }
+    }
+
+    /** Runtime steering counters (nanos, passes, agents visited) when the build has them; zeros otherwise. */
+    private static long[] steering() {
+        var result = new long[4];
+        try {
+            for (int i = 0; i < 3; i++) {
+                var field = api.getClass().getDeclaredField(new String[]{"steerNanos", "steerPasses", "steerVisited"}[i]);
+                field.setAccessible(true);
+                result[i] = field.getLong(api);
+            }
+        } catch (ReflectiveOperationException | RuntimeException absent) {
+            java.util.Arrays.fill(result, 0);
+        }
+        try {
+            result[3] = (long) Movement.class.getMethod("steeredTicks").invoke(null);
+        } catch (ReflectiveOperationException absent) {
+            result[3] = 0;
+        }
+        return result;
+    }
+
     private static BlockPos clamp(BlockPos pos) {
         int x = Math.clamp(pos.getX(), center.getX() - area + 1, center.getX() + area - 2);
         int z = Math.clamp(pos.getZ(), center.getZ() - area + 1, center.getZ() + area - 2);
@@ -340,6 +371,9 @@ public final class WorkloadBenchmark {
             entityNanos = 0;
             walked = 0;
             wallTicks = 0;
+            wallMoving = 0;
+            chunkStart = chunkLookups();
+            steerStart = steering();
             if (lastX.length != mobs.size()) {
                 lastX = new double[mobs.size()];
                 lastZ = new double[mobs.size()];
@@ -347,14 +381,21 @@ public final class WorkloadBenchmark {
         }
         for (int i = 0; i < mobs.size(); i++) {
             var pig = mobs.get(i);
+            double moved = 0;
             if (index > 0) {
                 double dx = pig.getX() - lastX[i], dz = pig.getZ() - lastZ[i];
-                walked += Math.sqrt(dx * dx + dz * dz);
+                moved = Math.sqrt(dx * dx + dz * dz);
+                walked += moved;
             }
             lastX[i] = pig.getX();
             lastZ[i] = pig.getZ();
             if (pig.horizontalCollision) {
                 wallTicks++;
+                // A pig that still covered ground this tick slid along the wall while walking;
+                // otherwise it stood or pushed against it.
+                if (moved > 0.05) {
+                    wallMoving++;
+                }
             }
         }
         var stats = api.stats();
@@ -371,7 +412,7 @@ public final class WorkloadBenchmark {
             }
             var nav = Movement.counters();
             var runtime = Runtime.getRuntime();
-            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%s%n",
+            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%.1f,%d,%d,%d,%d,%.4f,%d,%d,%d,%s%n",
                     COUNTS[position], MODE, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
                     summarize(agentTimes, false), callbacks,
                     (THREADS.getThreadCpuTime(thread) - cpuStart) / 1_000_000.0,
@@ -382,7 +423,10 @@ public final class WorkloadBenchmark {
                     nav.polled() - navigationStart.polled(), nav.samples() - navigationStart.samples(),
                     nav.sampleHits() - navigationStart.sampleHits(), nav.found() - navigationStart.found(),
                     nav.failed() - navigationStart.failed(),
-                    entityNanos / 1_000_000.0 / Math.max(1, SAMPLES - 1), walked, wallTicks, RUN);
+                    entityNanos / 1_000_000.0 / Math.max(1, SAMPLES - 1), walked, wallTicks, wallMoving,
+                    chunkLookups()[0] - chunkStart[0], chunkLookups()[1] - chunkStart[1],
+                    (steering()[0] - steerStart[0]) / 1_000_000.0 / Math.max(1, SAMPLES - 1),
+                    steering()[1] - steerStart[1], steering()[2] - steerStart[2], steering()[3] - steerStart[3], RUN);
             if (++phase == PHASES.length) {
                 phase = 0;
                 if (++position == COUNTS.length) {

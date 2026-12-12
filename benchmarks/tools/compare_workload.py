@@ -22,7 +22,9 @@ METRICS = [
     ("ai_p99_ms", "AI p99 ms"), ("server_cpu_ms", "Server CPU ms"), ("allocated_mb", "Alloc MB"),
     ("searches", "Searches"), ("polled", "Nodes polled"), ("samples", "Samples"),
     ("goals", "Goals"), ("arrivals", "Arrivals"), ("blocked", "Blocked"),
-    ("entity_ms", "Pig tick ms"), ("walked", "Walked"), ("wall_ticks", "Wall ticks"),
+    ("entity_ms", "Pig tick ms"), ("walked", "Walked"), ("wall_ticks", "Wall ticks"), ("wall_moving", "Wall moving"),
+    ("chunk_lookups", "Chunk lookups"), ("chunk_hits", "Chunk hits"),
+    ("steer_ms", "Steer ms"), ("steered", "Steered"),
 ]
 
 

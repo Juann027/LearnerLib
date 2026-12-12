@@ -367,10 +367,17 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         pressure(backlogged);
     }
 
+    /** Time spent in {@link #steerAll}, its calls and the agents it visited; only grow (diagnostics). */
+    private long steerNanos, steerPasses, steerVisited;
+
     private void steerAll() {
+        long begin = System.nanoTime();
         for (var agent : agents.values()) {
             agent.movement.steer(agent.level.getGameTime());
         }
+        steerNanos += System.nanoTime() - begin;
+        steerPasses++;
+        steerVisited += agents.size();
     }
 
     /**
@@ -435,6 +442,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     }
 
     @Override public void close() {
+        dev.chunkobservatory.api.Movement.releaseChunks();
         for (var mob : agents.keySet().toArray(Mob[]::new)) {
             detach(mob);
         }
