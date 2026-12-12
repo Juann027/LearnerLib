@@ -553,6 +553,9 @@ public final class Movement {
                 next = path.get(index);
                 target = waypoint(next);
             }
+            // A shortcut found below was checked on this tick from this position; checking it again
+            // before moving would give the same answer.
+            boolean checked = false;
             if (age == 0 && mode == RouteSearch.Mode.GROUND) {
                 shortcut = false;
                 waypointTimeout = 12;
@@ -568,12 +571,13 @@ public final class Movement {
                         target = waypoint(next);
                         waypointTimeout += (int) Math.ceil(mob.position().distanceTo(target) * 6);
                         shortcut = true;
+                        checked = true;
                         break;
                     }
                 }
             }
             var previous = index > 0 ? path.get(index - 1) : origin;
-            boolean clear = shortcut ? walkableSegment(next)
+            boolean clear = shortcut ? checked || walkableSegment(next)
                     : usable(next) && (previous == null || model.edge(previous, next));
             if (clear && model.doors) {
                 clear = openDoors(level, previous, next);
