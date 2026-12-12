@@ -108,10 +108,12 @@ jobs:
             ci/run-server.sh 900 build/ci/bench-jfr.log "OBS_BENCH 2000,true" -I ci/jfr.gradle -I benchmarks/run.gradle
       - name: Summarize
         run: |
+          mkdir -p build/ci/bench
           python3 -I benchmarks/tools/summarize_scheduler.py build/ci/bench build/ci/bench-r*.log | tee build/ci/bench/summary.md
           { echo "## Scheduler benchmark ($REPETITIONS runs, medians)"; cat build/ci/bench/summary.md; } >> "$GITHUB_STEP_SUMMARY"
           for view in hot-methods gc-pauses allocation-by-class cpu-load; do
             jfr view --width 200 "$view" build/ci/scheduler.jfr > "build/ci/bench/jfr-$view.txt" 2>&1 || true
+            echo "=== JFR $view"; head -60 "build/ci/bench/jfr-$view.txt"
           done
           { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/bench/environment.txt
       - uses: actions/upload-artifact@v4
@@ -152,14 +154,16 @@ jobs:
           done
       - name: Profiled run (JFR, not part of the statistics)
         run: |
-          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=500 OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
+          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=500 OBS_WORK_PHASES=learnerlib OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
             ci/run-server.sh 900 build/ci/work-jfr.log "OBS_WORK_DONE" -I ci/jfr.gradle -I benchmarks/workload.gradle
       - name: Summarize
         run: |
+          mkdir -p build/ci/work
           python3 -I benchmarks/tools/summarize_workload.py build/ci/work build/ci/work-r*.log | tee build/ci/work/summary.md
           { echo "## Navigation workload, $OBS_WORK_MODE ($REPETITIONS runs, medians)"; cat build/ci/work/summary.md; } >> "$GITHUB_STEP_SUMMARY"
           for view in hot-methods gc-pauses allocation-by-class allocation-by-site cpu-load; do
             jfr view --width 220 "$view" build/ci/workload.jfr > "build/ci/work/jfr-$view.txt" 2>&1 || true
+            echo "=== JFR $view"; head -60 "build/ci/work/jfr-$view.txt"
           done
           { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/work/environment.txt
       - uses: actions/upload-artifact@v4

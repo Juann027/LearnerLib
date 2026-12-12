@@ -40,7 +40,7 @@ public final class WorkloadBenchmark {
     private static final int SAMPLES = intEnv("OBS_BENCH_SAMPLES", 400);
     private static final String RUN = System.getenv().getOrDefault("OBS_BENCH_RUN", "local");
     private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
-    private static final String[] PHASES = {"none", "learnerlib", "vanilla"};
+    private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,vanilla").split(",");
     private static final int GROUP = 25;
     private static final int GOAL_RADIUS = 12;
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
@@ -98,6 +98,14 @@ public final class WorkloadBenchmark {
 
     /** Short walls every eight blocks so that routes need detours; deterministic for every run. */
     private static void buildObstacles() {
+        // A closed fence keeps vanilla pigs inside the forced chunks; goals never reach it.
+        for (int i = -half - 1; i <= half; i++) {
+            for (var base : new BlockPos[]{center.offset(i, 0, -half - 1), center.offset(i, 0, half),
+                    center.offset(-half - 1, 0, i), center.offset(half, 0, i)}) {
+                level.setBlockAndUpdate(base.atY(floorY), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(base.atY(floorY + 1), Blocks.STONE.defaultBlockState());
+            }
+        }
         var random = new SplittableRandom(731042);
         for (int x = -half + 4; x < half - 4; x += 8) {
             for (int z = -half + 4; z < half - 4; z += 8) {
@@ -135,6 +143,10 @@ public final class WorkloadBenchmark {
                 pig.targetSelector.removeAllGoals(goal -> true);
             }
             pig.setPersistenceRequired();
+            // Spawn cells inside an obstacle move east, as goals do, so that no pig suffocates.
+            for (int i = 0; i < 6 && !level.getBlockState(BlockPos.containing(x, floorY, z)).isAir(); i++) {
+                x += 1;
+            }
             pig.moveTo(x, floorY, z, random.nextFloat() * 360, 0);
             if (!level.addFreshEntity(pig)) {
                 throw new IllegalStateException("Could not create workload entity");
