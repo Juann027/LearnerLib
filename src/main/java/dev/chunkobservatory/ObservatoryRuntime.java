@@ -435,6 +435,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     }
 
     @Override public void close() {
+        dev.chunkobservatory.api.Movement.releaseChunks();
         for (var mob : agents.keySet().toArray(Mob[]::new)) {
             detach(mob);
         }

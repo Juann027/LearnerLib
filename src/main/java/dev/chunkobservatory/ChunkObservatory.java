@@ -131,7 +131,12 @@ public final class ChunkObservatory {
                 runtime.recent.leave(player.getUUID());
             }
         }
-        runtime.runTick();
+        try {
+            runtime.runTick();
+        } finally {
+            // Drivers share this tick's chunk lookups; no chunk reference outlives the tick.
+            dev.chunkobservatory.api.Movement.releaseChunks();
+        }
         if (++ticksSinceCheck >= SAVE_INTERVAL) {
             ticksSinceCheck = 0;
             tracker.flush();

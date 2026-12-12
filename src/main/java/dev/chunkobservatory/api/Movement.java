@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.ToIntFunction;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -777,6 +778,77 @@ public final class Movement {
     }
 
     /** Loaded-chunk view of a server level for the terrain model. Never loads or generates chunks. */
+    /**
+     * Loaded chunks already looked up during the current server tick, shared by every driver on the
+     * server thread. Route checks of neighbouring agents read the same few chunks many times per
+     * tick; each vanilla lookup goes through the chunk source's own four-entry cache and map. Only
+     * loaded chunks are kept, the table is emptied when the server tick changes, and
+     * {@link #releaseChunks()} drops every reference at the end of the runtime's tick, so no chunk
+     * outlives the tick that read it.
+     */
+    static final class TickChunks {
+        private static final int SIZE = 64;
+        private static final long[] keys = new long[SIZE];
+        private static final LevelChunk[] chunks = new LevelChunk[SIZE];
+        private static ServerLevel level;
+        private static int tick = Integer.MIN_VALUE;
+        private static int stored;
+        static long lookups, hits;
+
+        static LevelChunk get(ServerLevel from, int x, int z) {
+            int now = from.getServer().getTickCount();
+            if (from != level || now != tick) {
+                clear();
+                level = from;
+                tick = now;
+            }
+            lookups++;
+            long key = ChunkPos.asLong(x, z);
+            int slot = (int) (HashCommon.mix(key) & (SIZE - 1));
+            for (int probe = 0; probe < 4; probe++) {
+                int i = (slot + probe) & (SIZE - 1);
+                var known = chunks[i];
+                if (known == null) {
+                    var loaded = from.getChunkSource().getChunkNow(x, z);
+                    if (loaded != null && stored < SIZE / 2) {
+                        keys[i] = key;
+                        chunks[i] = loaded;
+                        stored++;
+                    }
+                    return loaded;
+                }
+                if (keys[i] == key) {
+                    hits++;
+                    return known;
+                }
+            }
+            return from.getChunkSource().getChunkNow(x, z);
+        }
+
+        static void clear() {
+            if (stored > 0) {
+                java.util.Arrays.fill(chunks, null);
+                stored = 0;
+            }
+            level = null;
+            tick = Integer.MIN_VALUE;
+        }
+    }
+
+    /**
+     * Drops the chunk references that drivers looked up during this tick (since 2.2.0). The runtime
+     * calls it at the end of every tick; code that advances drivers outside the runtime may call it
+     * after its own batch. Server thread only.
+     */
+    public static void releaseChunks() {
+        TickChunks.clear();
+    }
+
+    /** Chunk lookups by drivers and how many were answered from this tick's table; only grow. */
+    public static long[] chunkLookups() {
+        return new long[]{TickChunks.lookups, TickChunks.hits};
+    }
+
     static final class LevelVolume implements TerrainModel.Volume {
         final ServerLevel level;
         private LevelChunk chunk;
@@ -804,7 +876,7 @@ public final class Movement {
         private LevelChunk chunk(int x, int z) {
             long key = ChunkPos.asLong(x, z);
             if (key != chunkKey || chunk == null) {
-                chunk = level.getChunkSource().getChunkNow(x, z);
+                chunk = TickChunks.get(level, x, z);
                 chunkKey = key;
             }
             return chunk;
