@@ -30,7 +30,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * <p>For every population the benchmark measures three phases with the same arena and spawn layout:
  * {@code none} (pigs without goals, the entity baseline), {@code learnerlib} (the same pigs driven by
  * LearnerLib agents) and {@code vanilla} (fresh pigs with their vanilla goals, a reference with
- * different behaviour). OBS_WORK_MODE selects {@code wander} (each agent picks its own goal) or
+ * different behaviour). {@code pathnav} drives vanilla {@link net.minecraft.world.entity.ai.navigation.PathNavigation}
+ * with the same goals, cadence and outcome counting as {@code learnerlib}, so the two can be compared per
+ * goal reached. OBS_WORK_MODE selects {@code wander} (each agent picks its own goal) or
  * {@code converge} (groups of 25 neighbouring agents move in formation to a shared target, the case
  * for shared route work). Pigs occupy about 16 blocks of floor each at every population.
  */
@@ -41,7 +43,7 @@ public final class WorkloadBenchmark {
     private static final int SAMPLES = intEnv("OBS_BENCH_SAMPLES", 400);
     private static final String RUN = System.getenv().getOrDefault("OBS_BENCH_RUN", "local");
     private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
-    private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,vanilla").split(",");
+    private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,pathnav,vanilla").split(",");
     private static final int GOAL_RADIUS = 12;
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
     private static final Observatory.Settings SETTINGS = new Observatory.Settings(4, 8, 32, false, false, false);
@@ -62,6 +64,7 @@ public final class WorkloadBenchmark {
     private static long[] issued = new long[0];
     private static boolean[] settled = new boolean[0];
     private static int[] groupOf = new int[0];
+    private static SplittableRandom[] pathRandoms = new SplittableRandom[0];
     private static int position;
     private static int phase;
     private static int phaseTick;
@@ -181,6 +184,13 @@ public final class WorkloadBenchmark {
             for (int index = 0; index < mobs.size(); index++) {
                 attach(mobs.get(index), index);
             }
+        } else if (PHASES[phase].equals("pathnav")) {
+            pathRandoms = new SplittableRandom[count];
+            for (int index = 0; index < count; index++) {
+                // Same per-pig goal streams as the learnerlib phase.
+                pathRandoms[index] = new SplittableRandom(index * 7919L + 17);
+                issued[index] = Long.MIN_VALUE;
+            }
         }
         phaseTick = 0;
         callbacks = 0;
@@ -246,6 +256,42 @@ public final class WorkloadBenchmark {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void pre(ServerTickEvent.Pre event) {
         started = System.nanoTime();
+        if (api != null && PHASES[phase].equals("pathnav")) {
+            drivePathNavigation();
+        }
+    }
+
+    /**
+     * Vanilla navigation under the learnerlib phase's rules: a decision every far interval per pig
+     * (staggered), one outcome per attempt, a new wander goal after every outcome, converge goals only
+     * when the group target moves. Arrival means navigation finished within 1.5 blocks of the goal.
+     */
+    private static void drivePathNavigation() {
+        int interval = SETTINGS.farInterval();
+        for (int index = 0; index < mobs.size(); index++) {
+            if ((phaseTick + index) % interval != 0) {
+                continue;
+            }
+            var pig = mobs.get(index);
+            var navigation = pig.getNavigation();
+            boolean finished = issued[index] == Long.MIN_VALUE || navigation.isDone();
+            if (finished && issued[index] != Long.MIN_VALUE && !settled[index]) {
+                settled[index] = true;
+                var goal = BlockPos.of(issued[index]);
+                double dx = pig.getX() - (goal.getX() + 0.5), dz = pig.getZ() - (goal.getZ() + 0.5);
+                if (dx * dx + dz * dz <= 2.25) arrivals++;
+                else blocked++;
+            }
+            if (finished) {
+                var target = goal(pig, index, pathRandoms[index], phaseTick);
+                if (issued[index] == Long.MIN_VALUE || MODE.equals("wander") || target.asLong() != issued[index]) {
+                    goals++;
+                    issued[index] = target.asLong();
+                    settled[index] = false;
+                    navigation.moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
+                }
+            }
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
