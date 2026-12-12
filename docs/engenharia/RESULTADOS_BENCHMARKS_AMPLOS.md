@@ -45,7 +45,12 @@ As buscas economizadas são baratas nesse cenário (o tempo de IA quase não cai
 
 O primeiro Scale na água parou com um porco morto. Causa: um corpo que anda e é empurrado para uma poça funda afunda até o fundo, com os pés um bloco abaixo da margem. Nenhuma rota começa ali e, sem `FloatGoal`, ele se afoga. Agentes bloqueados ou já chegados só eram atendidos a cada decisão, então afundavam entre um atendimento e outro.
 
-Correção: com um objetivo dado, o driver segura o pulo enquanto o corpo está em lava ou mais fundo na água do que consegue ficar em pé, como o `FloatGoal` faz. O runtime atende esse corpo a cada tick enquanto ele estiver na água funda. Resultado (Scale 49032674415): nenhum afogado e objetivos bloqueados 34% → 0% (100) e 15% → 0% (500).
+Correção, em duas partes:
+
+- Com um objetivo dado, o driver segura o pulo enquanto o corpo está em lava ou mais fundo na água do que consegue ficar em pé, como o `FloatGoal` faz.
+- O runtime põe o agente que está afundando numa lista pequena e o faz pular a cada tick, atendido ou não, até sair da água funda. Com 1.000 porcos em grupo o runtime fica atrasado e atendia o porco a cada 2 ticks no máximo; pular em ticks alternados não o levantava e ele ainda se afogava. Nadadores (navegação aquática) e voadores ficam de fora.
+
+Resultado: nenhum afogado em wander e converge com 100, 500 e 1.000 porcos (Scales 49032674415 e 49037507198). Objetivos bloqueados na água: 34% → 0% (100) e 15% → 0–1% (500 e 1.000).
 
 Isso muda o comportamento padrão só na água funda, onde antes o agente morria. Consumidores que mantêm o `FloatGoal` também continuam funcionando (os dois só pedem pulo).
 
@@ -65,6 +70,6 @@ Compare 49034505869 (100 a 2.000, 3 rodadas) e 49034421847 (4.000, 2 rodadas), b
 ## Limitações
 
 - A comparação com a vanilla tem uma repetição por cenário.
-- O aumento de tempo de IA entre 2.000 e 4.000 agentes não foi isolado. Candidatos: rotas seguidas por mais tempo em vez de replanejadas, e o teste de fluido por atendimento.
+- O aumento de tempo de IA entre 2.000 e 4.000 agentes não vem da correção do tempo-limite nem da água: contra o commit anterior a elas, 2.000 agentes ficaram com −3 a −4% (ruído, Compare 49036482922, 3 rodadas). O que sobra vem da correção da curva (wander 2.000 +3,6% quando foi medida) ou da variação entre runners.
 - Em grupo, porcos ainda se sobrepõem mais que na vanilla (ver RESULTADOS_COLISOES.md); espaçamento de formação fica para a etapa de grupos, opt-in.
 - O golem tem contato com parede alto em grupo com 500 agentes (1,20 por bloco).

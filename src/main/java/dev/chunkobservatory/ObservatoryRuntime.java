@@ -354,8 +354,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
      * to their own movement.
      */
     private static boolean sinks(Mob mob) {
-        return !mob.isNoGravity() && !(mob.getNavigation() instanceof WaterBoundPathNavigation)
-                && (mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold());
+        return (mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold())
+                && !mob.isNoGravity() && !(mob.getNavigation() instanceof WaterBoundPathNavigation);
     }
 
     private void floatAll() {
