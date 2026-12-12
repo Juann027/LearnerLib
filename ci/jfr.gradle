@@ -1,0 +1,12 @@
+// Adds a Java Flight Recorder recording to every NeoForge run when OBS_JFR_FILE is set.
+// Usage: OBS_JFR_FILE=/abs/path/run.jfr ./gradlew -I ci/jfr.gradle -I benchmarks/run.gradle runServer
+allprojects {
+    plugins.withId('net.neoforged.moddev') {
+        def file = System.getenv('OBS_JFR_FILE')
+        if (file) {
+            neoForge.runs.configureEach {
+                jvmArgument("-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${file}")
+            }
+        }
+    }
+}
