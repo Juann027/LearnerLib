@@ -345,15 +345,16 @@ public final class SteeringSuite {
     }
 
     /**
-     * A chunk looked up early in a tick that stops being a full chunk later in the same tick (its
-     * forced ticket removed): a lookup after that must report it unloaded, as the vanilla lookup does.
+     * A chunk looked up early in a tick that stops being a full chunk later in the same tick: a lookup
+     * after that must report it unloaded, as the vanilla lookup does. The server usually applies ticket
+     * changes between ticks; the check applies them inside the tick, as the chunk source also does
+     * while a level ticks, by draining its pending updates right after dropping the forced ticket.
      */
     private static final class ChunkDowngrade extends Check {
         final BlockPos o;
         BlockPos goal;
         ChunkPos far;
         Pig pig;
-        boolean released, loadedAtPre, cachedAtPre, judged;
         int loadedFor;
 
         ChunkDowngrade(BlockPos o) {
@@ -374,47 +375,33 @@ public final class SteeringSuite {
             pig = pig(overworld, o.offset(8, 0, 2));
         }
 
-        @Override void levelPre(ServerLevel level) {
-            if (level != overworld || pig == null) return;
-            loadedAtPre = overworld.getChunkSource().getChunkNow(far.x, far.z) != null;
-            cachedAtPre = false;
-            if (loadedAtPre && released) {
-                // Another mod plans toward the chunk at the start of the tick, so the table holds it.
-                var probe = new Movement.Driver(pig);
-                probe.moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
-                long before = Movement.TickChunks.lookups;
-                probe.advance(overworld, 1);
-                cachedAtPre = Movement.TickChunks.lookups > before && Movement.TickChunks.held() > 0;
-            }
-        }
-
-        @Override void levelPost(ServerLevel level) {
-            if (level != overworld || pig == null || judged) return;
-            boolean loadedNow = overworld.getChunkSource().getChunkNow(far.x, far.z) != null;
-            if (released && loadedAtPre && cachedAtPre && !loadedNow) {
-                var driver = new Movement.Driver(pig);
-                driver.moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
-                var state = driver.advance(overworld, 4);
-                judged = true;
-                report(state == Movement.State.BLOCKED && driver.failure() == Movement.Failure.UNLOADED,
-                        "afterTicket state=%s failure=%s", state, driver.failure());
-            }
-        }
-
         @Override boolean tick() {
-            if (!released) {
-                if (overworld.getChunkSource().getChunkNow(far.x, far.z) != null && ++loadedFor >= 20) {
-                    overworld.setChunkForced(far.x, far.z, false);
-                    released = true;
+            if (overworld.getChunkSource().getChunkNow(far.x, far.z) == null || ++loadedFor < 20) {
+                if (ticks >= 600) {
+                    report(false, "the far chunk never loaded");
+                    return true;
                 }
                 return false;
             }
-            if (judged) return true;
-            if (ticks >= 600) {
-                report(false, "the chunk never left full status in a tick that cached it");
-                return true;
+            // Another mod plans toward the chunk earlier in this tick, so the table holds it.
+            var probe = new Movement.Driver(pig);
+            probe.moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
+            long before = Movement.TickChunks.lookups;
+            probe.advance(overworld, 1);
+            boolean cached = Movement.TickChunks.lookups > before && Movement.TickChunks.held() > 0;
+            overworld.setChunkForced(far.x, far.z, false);
+            for (int i = 0; i < 64 && overworld.getChunkSource().getChunkNow(far.x, far.z) != null; i++) {
+                overworld.getChunkSource().pollTask();
             }
-            return false;
+            boolean dropped = overworld.getChunkSource().getChunkNow(far.x, far.z) == null;
+            int heldBefore = Movement.TickChunks.held();
+            var driver = new Movement.Driver(pig);
+            driver.moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
+            var state = driver.advance(overworld, 4);
+            report(cached && dropped && state == Movement.State.BLOCKED && driver.failure() == Movement.Failure.UNLOADED,
+                    "cachedEarlier=%s droppedInTick=%s tableEntries=%d afterTicket state=%s failure=%s",
+                    cached, dropped, heldBefore, state, driver.failure());
+            return true;
         }
 
         @Override void finish() {
