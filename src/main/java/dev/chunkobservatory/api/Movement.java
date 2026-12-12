@@ -98,6 +98,9 @@ public final class Movement {
         private static final int REPAIR_LIMIT = 160;
         /** Squared distance at which a turning waypoint counts as reached when its corner is not clear. */
         private static final double TURN_REACH = 0.09;
+        /** Distance a mob must close on its waypoint to count as progress, and ticks without it that count as stalled. */
+        private static final double PROGRESS = 0.05;
+        private static final int STALL_TICKS = 6;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -121,6 +124,9 @@ public final class Movement {
         private int age;
         private boolean shortcut;
         private int waypointTimeout = 12;
+        /** Closest distance to the current waypoint so far, and the age at which it last shrank. */
+        private double closest;
+        private int progressAge;
         private long nextPlan;
         private long nextLookahead;
         // Last waypoint target validated by follow() and the tick it was validated, for steer().
@@ -619,7 +625,15 @@ public final class Movement {
                 state = State.PLANNING;
                 return;
             }
-            if (++age > waypointTimeout) {
+            // A waypoint times out once its time is up and the mob has stopped closing in on it; a mob
+            // still approaching (slower than the estimate: accelerating, turning, jostled) keeps going,
+            // up to three times the estimate.
+            double distance = mob.position().distanceTo(target);
+            if (age == 0 || distance < closest - PROGRESS) {
+                closest = distance;
+                progressAge = age;
+            }
+            if (++age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
                 totalTimeouts++;
                 failure = Failure.STUCK;
                 resetPlan();
