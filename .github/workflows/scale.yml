@@ -17,6 +17,9 @@ on:
       repetitions:
         description: Measured repetitions
         default: '2'
+      phases:
+        description: Phases to run, comma-separated (none, learnerlib, pathnav, vanilla)
+        default: 'none,learnerlib'
       limits:
         description: >-
           Space-separated scheduler limits to compare, each "default", "budgetNanos,maxCallbacks" or "adaptive:ceilingNanos,ceilingCallbacks,targetTickNanos";
@@ -45,7 +48,7 @@ jobs:
     env:
       OBS_WORK_MODE: ${{ matrix.mode }}
       OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '1000,2000,4000' }}
-      OBS_WORK_PHASES: none,learnerlib
+      OBS_WORK_PHASES: ${{ github.event.inputs.phases || 'none,learnerlib' }}
       REPETITIONS: ${{ github.event.inputs.repetitions || '2' }}
       LIMIT_SETS: ${{ github.event.inputs.limits || 'default' }}
       OBS_MAX_TICK_TIME: "-1"
