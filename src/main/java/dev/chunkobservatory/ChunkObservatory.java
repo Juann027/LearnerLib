@@ -63,9 +63,10 @@ public final class ChunkObservatory {
     private ObservatoryRuntime runtime;
     private int ticksSinceCheck;
 
-    public ChunkObservatory(IEventBus modBus) {
+    public ChunkObservatory(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         this();
         ObservatoryData.ATTACHMENTS.register(modBus);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, ObservatoryConfig.SPEC);
     }
 
     ChunkObservatory() {
@@ -97,6 +98,11 @@ public final class ChunkObservatory {
         tracker = new ActivityTracker(new RegionStore(root), LOGGER::error);
         runtime = new ObservatoryRuntime(event.getServer(), tracker, LOGGER::error);
         RUNTIMES.put(event.getServer(), runtime);
+        if (ObservatoryConfig.SPEC.isLoaded()) {
+            ObservatoryConfig.apply(runtime, LOGGER::error);
+        } else {
+            LOGGER.warn("Chunk Observatory config not loaded; using built-in scheduler defaults");
+        }
         ticksSinceCheck = 0;
     }
 
@@ -273,6 +279,20 @@ public final class ChunkObservatory {
                             ctx.getSource().sendSuccess(() -> Component.literal("Orçamento de IA atualizado."), false);
                             return 1;
                         }))))
+                .then(literal("agents").executes(ctx -> {
+                    var capacity = api(ctx.getSource().getServer()).capacity();
+                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                            "IA | Registrados: %d/%d | Atendidos no último tick: %d | Aguardando: %d | Maior espera: %d ticks | Callbacks: %.0f%% | Orçamento: %.0f%%%s",
+                            capacity.registered(), capacity.maxAgents(), capacity.served(), capacity.waiting(),
+                            capacity.oldestWait(), capacity.callbackUse() * 100, capacity.budgetUse() * 100,
+                            capacity.degraded() ? " | Degradado" : "")), false);
+                    return 1;
+                }).then(argument("max", integer(1, Observatory.MAX_AGENTS_CEILING)).executes(ctx -> {
+                    int max = getInteger(ctx, "max");
+                    api(ctx.getSource().getServer()).maxAgents(max);
+                    ctx.getSource().sendSuccess(() -> Component.literal("Limite de agentes registrados: " + max + "."), false);
+                    return 1;
+                })))
                 .then(literal("degradation").then(argument("enabled", BoolArgumentType.bool()).executes(ctx -> {
                     boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
                     api(ctx.getSource().getServer()).degradation(enabled);

@@ -91,6 +91,10 @@ public final class WorkloadBenchmark {
     /** Ticks from issuing a goal to the first decision that sees the arrival, per measured arrival. */
     private static final ArrayList<Long> arrivalLatency = new ArrayList<>();
     private static long[] metricsStart = new long[4];
+    /** Agents left due after each measured tick (sum and maximum) and the longest wait seen. */
+    private static long waitingSum, waitingMax, oldestWaitMax;
+    private static java.lang.reflect.Method capacity;
+    private static boolean capacityLooked;
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
@@ -108,6 +112,14 @@ public final class WorkloadBenchmark {
         var spawn = level.getSharedSpawnPos();
         center = new BlockPos((spawn.getX() >> 4 << 4) + 8, 0, (spawn.getZ() >> 4 << 4) + 8);
         int maxCount = Arrays.stream(COUNTS).max().orElse(0);
+        if (maxCount > 4096) {
+            // Builds with a configurable agent limit (2.2.0 scheduler work) accept larger counts.
+            try {
+                Observatory.class.getMethod("maxAgents", int.class).invoke(api, maxCount);
+            } catch (ReflectiveOperationException absent) {
+                System.out.println("OBS_WORK_NOTE this build has a fixed agent limit");
+            }
+        }
         // Constant density: about one pig per 16 blocks of floor, at least a 48 x 48 arena.
         half = Math.max(24, (int) Math.ceil(Math.sqrt(maxCount * 16.0) / 2));
         for (int cx = (center.getX() - half - 16) >> 4; cx <= (center.getX() + half + 16) >> 4; cx++) {
@@ -122,7 +134,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -323,13 +335,40 @@ public final class WorkloadBenchmark {
         boolean active = PHASES[phase].equals("learnerlib") && perAgent.length > 0;
         Arrays.sort(perAgent);
         long[] latency = arrivalLatency.stream().mapToLong(Long::longValue).sorted().toArray();
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
                 active ? starved : 0, latency.length == 0 ? 0 : latency[latency.length / 2],
                 latency.length == 0 ? 0 : latency[Math.min(latency.length - 1, (int) (latency.length * 0.95))],
+                waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax,
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
+    }
+
+    /** Reads the runtime's capacity snapshot after a measured tick, on builds that report one. */
+    private static void sampleCapacity() {
+        if (!capacityLooked) {
+            capacityLooked = true;
+            try {
+                capacity = Observatory.class.getMethod("capacity");
+            } catch (ReflectiveOperationException absent) {
+                capacity = null;
+            }
+        }
+        if (capacity == null || !PHASES[phase].equals("learnerlib")) {
+            return;
+        }
+        try {
+            var snapshot = capacity.invoke(api);
+            var type = snapshot.getClass();
+            int waiting = (int) type.getMethod("waiting").invoke(snapshot);
+            long oldest = (long) type.getMethod("oldestWait").invoke(snapshot);
+            waitingSum += waiting;
+            waitingMax = Math.max(waitingMax, waiting);
+            oldestWaitMax = Math.max(oldestWaitMax, oldest);
+        } catch (ReflectiveOperationException | RuntimeException failed) {
+            capacity = null;
+        }
     }
 
     /** TerrainModel lookup counters, zero on builds without them. */
@@ -446,6 +485,7 @@ public final class WorkloadBenchmark {
             System.arraycopy(decisionsOf, 0, decisionsAtStart, 0, decisionsOf.length);
             arrivalLatency.clear();
             measuring = true;
+            waitingSum = waitingMax = oldestWaitMax = 0;
             var metrics = api.metrics();
             metricsStart = new long[]{metrics.decisions(), metrics.movementSteps(), metrics.lateServes(), api.stats().deferredTicks()};
             if (lastX.length != mobs.size()) {
@@ -472,6 +512,7 @@ public final class WorkloadBenchmark {
                 }
             }
         }
+        sampleCapacity();
         var stats = api.stats();
         ticks[index] = elapsed;
         agentTimes[index] = stats.nanos();

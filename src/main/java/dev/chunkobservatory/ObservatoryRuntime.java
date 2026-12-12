@@ -44,7 +44,6 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private static final int SIGNAL_CAPACITY = 256;
     private static final int GROUP_CAPACITY = 256;
-    private static final int MAX_AGENTS = 4096;
     private static final int SQUAD_CAPACITY = 256;
     private static final int SQUADS_PER_AGENT = 4;
     /** Consecutive backlogged ticks before far agents are degraded, and clean ticks before recovery. */
@@ -67,6 +66,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private final ThreadPoolExecutor paths = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(16), task -> new Thread(task, "chunk-observatory-path"));
     private Limits limits = new Limits(2_000_000, 256);
+    private int maxAgents = DEFAULT_MAX_AGENTS;
     long tick;
     private long order;
     private int callbacks;
@@ -111,8 +111,11 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         if (!(mob.level() instanceof ServerLevel level) || level.getServer() != server || mob.isRemoved()) {
             throw new IllegalArgumentException("Mob does not belong to this server");
         }
-        if (agents.containsKey(mob) || agents.size() >= MAX_AGENTS) {
-            throw new IllegalStateException("Agent already attached or capacity reached");
+        if (agents.containsKey(mob)) {
+            throw new IllegalStateException("Agent already attached");
+        }
+        if (agents.size() >= maxAgents) {
+            throw new IllegalStateException("Agent capacity reached (" + maxAgents + " registered agents)");
         }
         var agent = new Managed(mob, level, Objects.requireNonNull(id), Objects.requireNonNull(settings),
                 Objects.requireNonNull(program));
@@ -190,6 +193,27 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             squads.put(key, squad);
         }
         return squad;
+    }
+
+    @Override public int maxAgents() {
+        checkThread();
+        return maxAgents;
+    }
+
+    @Override public void maxAgents(int maxAgents) {
+        checkThread();
+        if (maxAgents < 1 || maxAgents > MAX_AGENTS_CEILING) {
+            throw new IllegalArgumentException("Agent limit must be 1-" + MAX_AGENTS_CEILING);
+        }
+        this.maxAgents = maxAgents;
+    }
+
+    @Override public Capacity capacity() {
+        checkThread();
+        int waiting = due.countDue(tick);
+        long oldest = !due.isEmpty() && due.first().due <= tick ? tick - due.first().due : 0;
+        return new Capacity(agents.size(), maxAgents, Math.max(0, maxAgents - agents.size()), callbacks, waiting,
+                oldest, callbacks / (double) limits.maxCallbacks(), nanos / (double) limits.budgetNanos(), degraded);
     }
 
     @Override public Metrics metrics() {
@@ -569,6 +593,31 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             }
             heap[index] = agent;
             agent.queued = index;
+        }
+
+        /** Agents due at or before {@code tick}; visits only those and their direct children. */
+        int countDue(long tick) {
+            if (size == 0) {
+                return 0;
+            }
+            int count = 0;
+            int[] stack = new int[32];
+            int top = 0;
+            stack[top++] = 0;
+            while (top > 0) {
+                int index = stack[--top];
+                if (heap[index].due > tick) {
+                    continue;
+                }
+                count++;
+                int child = 2 * index + 1;
+                if (top + 2 > stack.length) {
+                    stack = Arrays.copyOf(stack, stack.length * 2);
+                }
+                if (child < size) stack[top++] = child;
+                if (child + 1 < size) stack[top++] = child + 1;
+            }
+            return count;
         }
 
         void clear() {
