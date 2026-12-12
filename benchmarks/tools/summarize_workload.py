@@ -58,7 +58,7 @@ def main():
     groups = {}
     for row in rows:
         groups.setdefault((row["count"], row["mode"], row["phase"]), []).append(row)
-    order = {"none": 0, "learnerlib": 1, "vanilla": 2}
+    order = {"none": 0, "learnerlib": 1, "pathnav": 2, "vanilla": 3}
     summary = []
     for key in sorted(groups, key=lambda k: (k[1], k[0], order.get(k[2], 9))):
         items = groups[key]
