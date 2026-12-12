@@ -137,6 +137,18 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         due.remove(agent);
         wakes.remove(agent);
+        if (agent.steering) {
+            // Without a backlog steerAll() may not run for a long time; drop the reference now so
+            // a detached agent and its mob are not kept alive by the steering list.
+            for (int i = 0; i < steeringSize; i++) {
+                if (steering[i] == agent) {
+                    System.arraycopy(steering, i + 1, steering, i, steeringSize - i - 1);
+                    steering[--steeringSize] = null;
+                    break;
+                }
+            }
+            agent.steering = false;
+        }
         try {
             agent.program.stop(agent);
         } catch (RuntimeException failure) {

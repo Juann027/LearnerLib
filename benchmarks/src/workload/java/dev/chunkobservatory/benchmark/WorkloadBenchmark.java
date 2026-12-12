@@ -134,7 +134,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -335,13 +335,19 @@ public final class WorkloadBenchmark {
         boolean active = PHASES[phase].equals("learnerlib") && perAgent.length > 0;
         Arrays.sort(perAgent);
         long[] latency = arrivalLatency.stream().mapToLong(Long::longValue).sorted().toArray();
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%s",
+        // Live heap after full collections, once the window's GC counters are read: what the phase
+        // keeps reachable (pigs, agents, caches), not allocation churn.
+        System.gc();
+        System.gc();
+        var runtime = Runtime.getRuntime();
+        long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
                 active ? starved : 0, latency.length == 0 ? 0 : latency[latency.length / 2],
                 latency.length == 0 ? 0 : latency[Math.min(latency.length - 1, (int) (latency.length * 0.95))],
-                waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax,
+                waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax, retained,
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 

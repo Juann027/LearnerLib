@@ -29,7 +29,7 @@ METRICS = [
     ("decisions", "Decisions"), ("late_serves", "Late serves"), ("deferred_ticks", "Backlogged ticks"),
     ("dec_p10", "Decisions p10/agent"), ("starved", "Agents without decision"),
     ("arrive_p50", "Arrival ticks p50"), ("arrive_p95", "Arrival ticks p95"),
-    ("waiting_mean", "Due agents left per tick"), ("oldest_wait", "Longest wait ticks"),
+    ("waiting_mean", "Due agents left per tick"), ("oldest_wait", "Longest wait ticks"), ("retained_mb", "Retained heap MB"),
 ]
 
 
