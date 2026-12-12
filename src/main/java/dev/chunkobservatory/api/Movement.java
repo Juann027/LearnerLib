@@ -787,7 +787,7 @@ public final class Movement {
      * outlives the tick that read it.
      */
     static final class TickChunks {
-        private static final int SIZE = 64;
+        private static final int SIZE = 512;
         private static final long[] keys = new long[SIZE];
         private static final LevelChunk[] chunks = new LevelChunk[SIZE];
         private static ServerLevel level;
@@ -805,7 +805,7 @@ public final class Movement {
             lookups++;
             long key = ChunkPos.asLong(x, z);
             int slot = (int) (HashCommon.mix(key) & (SIZE - 1));
-            for (int probe = 0; probe < 4; probe++) {
+            for (int probe = 0; probe < 8; probe++) {
                 int i = (slot + probe) & (SIZE - 1);
                 var known = chunks[i];
                 if (known == null) {
