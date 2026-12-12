@@ -34,6 +34,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
@@ -409,7 +410,10 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                     // count ran out, they just spread each search over more waits in the queue.
                     var state = agent.movement.advance(agent.level, backlogged && timeBound ? 4 : 12);
                     movementSteps++;
-                    boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
+                    // A body afloat in deep fluid is served every tick, or it sinks between decisions.
+                    boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING
+                            || agent.mob.isInLava() || agent.mob.isInWater()
+                            && agent.mob.getFluidHeight(FluidTags.WATER) > agent.mob.getFluidJumpThreshold();
                     long nextMovement = tick + (backlogged ? 2 : 1);
                     schedule(agent, active ? Math.min(agent.nextDecision, nextMovement) : agent.nextDecision);
                 }

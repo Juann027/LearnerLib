@@ -234,6 +234,12 @@ public final class Movement {
 
         /** During active routes the runtime schedules this separately from decision cadence. Each work unit is at most one search pop. */
         public State advance(ServerLevel level, int work) {
+            if (goal != null && mode == RouteSearch.Mode.GROUND && deepFluid(mob)) {
+                // A walking body that stepped or was pushed into deep fluid keeps its head up, as
+                // vanilla FloatGoal does, also once arrived or blocked. Sunk to the floor of a pool,
+                // its feet are a full block below the bank, no route starts there and it drowns.
+                mob.getJumpControl().jump();
+            }
             if (goal == null || state == State.ARRIVED) {
                 return state;
             }
@@ -253,13 +259,6 @@ public final class Movement {
         }
 
         private State step(ServerLevel level, int work) {
-            if (mode == RouteSearch.Mode.GROUND && (mob.isInLava()
-                    || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold())) {
-                // A walking body that stepped or was pushed into deep fluid keeps its head up, as
-                // vanilla FloatGoal does. Sunk to the floor of a pool, its feet are a full block below
-                // the bank, no route starts there and the mob drowns.
-                mob.getJumpControl().jump();
-            }
             var body = profile != null ? profile : derived();
             if (body == null) {
                 resetPlan();
@@ -813,6 +812,11 @@ public final class Movement {
             goal = null;
             resetPlan();
             state = State.IDLE;
+        }
+
+        /** True when the mob is in lava or deeper in water than it can stand, where it must keep jumping to stay afloat. */
+        static boolean deepFluid(Mob mob) {
+            return mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold();
         }
 
         public State state() {
