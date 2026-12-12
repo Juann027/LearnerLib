@@ -109,6 +109,7 @@ public final class Movement {
         /** Distance a mob must close on its waypoint to count as progress, and ticks without it that count as stalled. */
         private static final double PROGRESS = 0.05;
         private static final int STALL_TICKS = 6;
+        private static final int YIELD_TICKS = 3;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -135,6 +136,8 @@ public final class Movement {
         /** Closest distance to the current waypoint so far, and the age at which it last shrank. */
         private double closest;
         private int progressAge;
+        /** Game time until which the mob stands, giving way to a body on its waypoint. */
+        private long yieldUntil;
         private long nextPlan;
         private long nextLookahead;
         // Last waypoint target validated by follow() and the tick it was validated, for steer().
@@ -633,6 +636,10 @@ public final class Movement {
                 state = State.PLANNING;
                 return;
             }
+            if (level.getGameTime() < yieldUntil) {
+                // Giving way: stand, do not age the waypoint.
+                return;
+            }
             // A waypoint times out once its time is up and the mob has stopped closing in on it; a mob
             // still approaching (slower than the estimate: accelerating, turning, jostled) keeps going,
             // up to three times the estimate.
@@ -645,7 +652,8 @@ public final class Movement {
                     && occupied(level, target)) {
                 // Another body stands on the waypoint. The route is still valid and a new search, which
                 // does not see entities, would return the same one: pass the waypoint when the body fits
-                // straight to the next one, otherwise keep pushing toward it and look again later.
+                // straight to the next one, otherwise stand for a few ticks, as a replan would, without
+                // the search, then try the waypoint again.
                 if (mode == RouteSearch.Mode.GROUND && index + 1 < path.size() && walkableSegment(path.get(index + 1))) {
                     heldSkips++;
                     index++;
@@ -654,6 +662,9 @@ public final class Movement {
                 } else {
                     heldWaits++;
                     progressAge = age;
+                    yieldUntil = level.getGameTime() + YIELD_TICKS;
+                    halt();
+                    return;
                 }
             }
             if (age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
@@ -853,6 +864,7 @@ public final class Movement {
 
         private void resetPlan() {
             steerTarget = null;
+            yieldUntil = 0;
             if (swimPath != null) {
                 if (mob.getNavigation().getPath() == swimPath) {
                     mob.getNavigation().stop();
