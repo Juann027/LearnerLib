@@ -24,6 +24,7 @@ METRICS = [
     ("goals", "Goals"), ("arrivals", "Arrivals"), ("blocked", "Blocked"),
     ("entity_ms", "Pig tick ms"), ("walked", "Walked"), ("wall_ticks", "Wall ticks"), ("wall_moving", "Wall moving"),
     ("chunk_lookups", "Chunk lookups"), ("chunk_hits", "Chunk hits"),
+    ("steer_ms", "Steer ms"), ("steered", "Steered"),
 ]
 
 

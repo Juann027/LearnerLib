@@ -1,0 +1,71 @@
+name: Scale
+
+# Large populations (1000 to 5000 agents) for the scheduler and deferred steering. Only the
+# entity baseline and LearnerLib phases run, so the large counts fit in one job. Numbers from
+# shared runners are noisy; compare only inside the same run.
+
+on:
+  push:
+    branches: ['phase/2.2.0-group-routes', 'phase/2.2.0-terrain-performance']
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      counts:
+        description: Comma-separated agent counts
+        default: '1000,2000,5000'
+      repetitions:
+        description: Measured repetitions
+        default: '2'
+
+concurrency:
+  group: scale-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  scale:
+    name: Scale workload (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wander, converge]
+    env:
+      OBS_WORK_MODE: ${{ matrix.mode }}
+      OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '1000,2000,5000' }}
+      OBS_WORK_PHASES: none,learnerlib
+      REPETITIONS: ${{ github.event.inputs.repetitions || '2' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Warmup run (discarded)
+        run: OBS_BENCH_RUN=warmup OBS_BENCH_COUNTS=1000 ci/run-server.sh 900 build/ci/scale-warmup.log "OBS_WORK_DONE" -I benchmarks/workload.gradle || true
+      - name: Measured runs
+        run: |
+          for i in $(seq 1 "$REPETITIONS"); do
+            OBS_BENCH_RUN="r$i" ci/run-server.sh 2400 "build/ci/scale-r$i.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
+          done
+      - name: Summarize
+        run: |
+          mkdir -p build/ci/scale
+          python3 -I benchmarks/tools/summarize_workload.py build/ci/scale build/ci/scale-r*.log | tee build/ci/scale/summary.md
+          { echo "## Scale workload, $OBS_WORK_MODE ($REPETITIONS runs, medians)"; cat build/ci/scale/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          grep -h '^.*OBS_WORK ' build/ci/scale-r*.log | sed 's/^.*OBS_WORK /OBS_WORK /'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scale-${{ matrix.mode }}
+          path: |
+            build/ci/*.log
+            build/ci/scale/
+          if-no-files-found: ignore
