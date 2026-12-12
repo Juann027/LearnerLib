@@ -143,7 +143,10 @@ public final class WorkloadBenchmark {
                 pig.targetSelector.removeAllGoals(goal -> true);
             }
             pig.setPersistenceRequired();
-            // Spawn cells inside an obstacle move east, as goals do, so that no pig suffocates.
+            // Spawn at a block centre (an eye box near a wall counts as inside it and suffocates);
+            // cells inside an obstacle move east, as goals do.
+            x = Math.floor(x) + 0.5;
+            z = Math.floor(z) + 0.5;
             for (int i = 0; i < 6 && !level.getBlockState(BlockPos.containing(x, floorY, z)).isAir(); i++) {
                 x += 1;
             }
@@ -240,7 +243,8 @@ public final class WorkloadBenchmark {
         if (index == SAMPLES - 1) {
             for (Pig pig : mobs) {
                 if (pig.isRemoved()) {
-                    throw new AssertionError("A workload pig was removed during the measurement");
+                    throw new AssertionError("A workload pig was removed during the measurement: "
+                            + pig.getRemovalReason() + " at " + pig.position() + " in phase " + PHASES[phase]);
                 }
             }
             var nav = Movement.counters();
