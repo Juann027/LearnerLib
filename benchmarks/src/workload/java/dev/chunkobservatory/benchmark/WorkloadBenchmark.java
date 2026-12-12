@@ -269,7 +269,12 @@ public final class WorkloadBenchmark {
             // Converge groups are 5 x 5 blocks of neighbouring pigs, so members start close together.
             groupOf[index] = (index / side / 5) * groupsPerRow + (index % side) / 5;
             var pig = (PathfinderMob) type.create(level);
-            if (!PHASES[phase].equals("vanilla")) {
+            if (PHASES[phase].equals("pathnav")) {
+                // Vanilla navigation keeps the mob afloat through FloatGoal, which every vanilla
+                // walker has; LearnerLib keeps its own bodies afloat, so its phase removes every goal.
+                pig.goalSelector.removeAllGoals(goal -> !(goal instanceof net.minecraft.world.entity.ai.goal.FloatGoal));
+                pig.targetSelector.removeAllGoals(goal -> true);
+            } else if (!PHASES[phase].equals("vanilla")) {
                 pig.goalSelector.removeAllGoals(goal -> true);
                 pig.targetSelector.removeAllGoals(goal -> true);
             }

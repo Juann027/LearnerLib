@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
@@ -263,6 +264,13 @@ public final class Movement {
         }
 
         private State step(ServerLevel level, int work) {
+            if (mode == RouteSearch.Mode.GROUND && (mob.isInLava()
+                    || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold())) {
+                // A walking body that stepped or was pushed into deep fluid keeps its head up, as
+                // vanilla FloatGoal does. Sunk to the floor of a pool, its feet are a full block below
+                // the bank, no route starts there and the mob drowns.
+                mob.getJumpControl().jump();
+            }
             var body = profile != null ? profile : derived();
             if (body == null) {
                 resetPlan();
