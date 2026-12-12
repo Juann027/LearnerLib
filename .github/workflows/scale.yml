@@ -48,6 +48,7 @@ jobs:
       OBS_WORK_PHASES: none,learnerlib
       REPETITIONS: ${{ github.event.inputs.repetitions || '2' }}
       LIMIT_SETS: ${{ github.event.inputs.limits || 'default' }}
+      OBS_MAX_TICK_TIME: "-1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
