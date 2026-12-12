@@ -1,8 +1,9 @@
 name: Scale
 
-# Large populations (1000 to 5000 agents) for the scheduler and deferred steering. Only the
+# Large populations (1000 to 4000 agents) for the scheduler and deferred steering. Only the
 # entity baseline and LearnerLib phases run, so the large counts fit in one job. Numbers from
-# shared runners are noisy; compare only inside the same run.
+# shared runners are noisy; compare only inside the same run. The runtime accepts at most 4096
+# agents (ObservatoryRuntime.MAX_AGENTS), so 5000 cannot be attached without changing that limit.
 
 on:
   push:
@@ -12,7 +13,7 @@ on:
     inputs:
       counts:
         description: Comma-separated agent counts
-        default: '1000,2000,5000'
+        default: '1000,2000,4000'
       repetitions:
         description: Measured repetitions
         default: '2'
@@ -38,7 +39,7 @@ jobs:
         mode: [wander, converge]
     env:
       OBS_WORK_MODE: ${{ matrix.mode }}
-      OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '1000,2000,5000' }}
+      OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '1000,2000,4000' }}
       OBS_WORK_PHASES: none,learnerlib
       REPETITIONS: ${{ github.event.inputs.repetitions || '2' }}
     steps:
