@@ -79,7 +79,7 @@ def main():
              "goals", "arrivals", "blocked", "searches", "polled"]
     if "dec_p10" in columns:
         shown += ["decisions", "late_serves", "deferred_ticks", "dec_min", "dec_p10", "dec_p50", "starved",
-                  "arrive_p50", "arrive_p95", "waiting_mean", "oldest_wait", "retained_mb", "serve_limit_mean", "wall_walking", "wall_waiting", "wall_planning", "wall_done", "wall_blocked", "crowded_pct", "stuck"]
+                  "arrive_p50", "arrive_p95", "waiting_mean", "oldest_wait", "retained_mb", "serve_limit_mean", "wall_walking", "wall_waiting", "wall_planning", "wall_done", "wall_blocked", "crowded_pct", "stuck", "overlap_walking_pct", "overlap_standing_pct", "overlap_into_standing_pct"]
     print("| Mode | Entities | Phase | Runs | " + " | ".join(shown) + " |")
     print("|---|---:|---|---:|" + "---:|" * len(shown))
     for entry in summary:

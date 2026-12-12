@@ -94,6 +94,14 @@ public final class WorkloadBenchmark {
      * tick) and pigs that held a route without covering ground for 40 ticks in a row.
      */
     private static long wallDriven, wallWaiting, wallPlanning, wallDone, wallBlocked, crowdSamples, crowded;
+    /**
+     * Overlap samples split by the sampled pig's activity: walking samples and how many overlapped,
+     * same for standing (waiting, planning, done, blocked), and walking overlaps where at least one
+     * overlapped neighbour was standing (a route through a pig that is not moving) rather than walking.
+     */
+    private static long walkSamples, walkCrowded, standSamples, standCrowded, walkIntoStanding;
+    private static int[] activityOf = new int[0];
+    private static java.util.Map<Pig, Integer> indexOf = new java.util.IdentityHashMap<>();
     private static int[] stillTicks = new int[0];
     private static boolean[] stuck = new boolean[0];
     /** Decisions (program callbacks) per agent, and the issue tick of each agent's current goal. */
@@ -160,7 +168,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -367,7 +375,7 @@ public final class WorkloadBenchmark {
         System.gc();
         var runtime = Runtime.getRuntime();
         long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%.2f,%.1f,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
@@ -377,6 +385,9 @@ public final class WorkloadBenchmark {
                 wallDriven, wallWaiting, wallPlanning, wallDone, wallBlocked,
                 crowdSamples == 0 ? 0 : 100.0 * crowded / crowdSamples,
                 countStuck(),
+                walkSamples == 0 ? 0 : 100.0 * walkCrowded / walkSamples,
+                standSamples == 0 ? 0 : 100.0 * standCrowded / standSamples,
+                walkCrowded == 0 ? 0 : 100.0 * walkIntoStanding / walkCrowded,
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 
@@ -535,6 +546,12 @@ public final class WorkloadBenchmark {
             measuring = true;
             waitingSum = waitingMax = oldestWaitMax = serveLimitSum = 0;
             wallDriven = wallWaiting = wallPlanning = wallDone = wallBlocked = crowdSamples = crowded = 0;
+            walkSamples = walkCrowded = standSamples = standCrowded = walkIntoStanding = 0;
+            activityOf = new int[mobs.size()];
+            indexOf = new java.util.IdentityHashMap<>();
+            for (int i = 0; i < mobs.size(); i++) {
+                indexOf.put(mobs.get(i), i);
+            }
             stillTicks = new int[mobs.size()];
             stuck = new boolean[mobs.size()];
             var metrics = api.metrics();
@@ -568,6 +585,7 @@ public final class WorkloadBenchmark {
             } else {
                 activity = pig.getNavigation().isInProgress() ? (pig.zza != 0 ? 0 : 1) : 3;
             }
+            activityOf[i] = activity;
             if (activity <= 1 && index > 0) {
                 stillTicks[i] = moved < 0.02 ? stillTicks[i] + 1 : 0;
                 if (stillTicks[i] >= 40) {
@@ -575,13 +593,6 @@ public final class WorkloadBenchmark {
                 }
             } else {
                 stillTicks[i] = 0;
-            }
-            if (index % 8 == 0) {
-                crowdSamples++;
-                var box = pig.getBoundingBox().deflate(0.05);
-                if (!level.getEntitiesOfClass(Pig.class, box, other -> other != pig).isEmpty()) {
-                    crowded++;
-                }
             }
             if (pig.horizontalCollision) {
                 switch (activity) {
@@ -596,6 +607,34 @@ public final class WorkloadBenchmark {
                 // otherwise it stood or pushed against it.
                 if (moved > 0.05) {
                     wallMoving++;
+                }
+            }
+        }
+        if (index % 8 == 0) {
+            // After the activity pass, so a neighbour's activity is this tick's.
+            for (int i = 0; i < mobs.size(); i++) {
+                var pig = mobs.get(i);
+                boolean walking = activityOf[i] == 0;
+                crowdSamples++;
+                if (walking) walkSamples++;
+                else standSamples++;
+                var box = pig.getBoundingBox().deflate(0.05);
+                var others = level.getEntitiesOfClass(Pig.class, box, other -> other != pig);
+                if (others.isEmpty()) {
+                    continue;
+                }
+                crowded++;
+                if (!walking) {
+                    standCrowded++;
+                    continue;
+                }
+                walkCrowded++;
+                for (Pig other : others) {
+                    Integer j = indexOf.get(other);
+                    if (j != null && activityOf[j] != 0) {
+                        walkIntoStanding++;
+                        break;
+                    }
                 }
             }
         }
