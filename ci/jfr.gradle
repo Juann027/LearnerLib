@@ -5,6 +5,8 @@ allprojects {
         def file = System.getenv('OBS_JFR_FILE')
         if (file) {
             neoForge.runs.configureEach {
+                // Deep server stacks: keep 256 frames so LearnerLib callers are not cut off at the root side.
+                jvmArgument("-XX:FlightRecorderOptions=stackdepth=256")
                 jvmArgument("-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${file}")
             }
         }

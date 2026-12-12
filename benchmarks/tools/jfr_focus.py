@@ -28,6 +28,7 @@ ACTIVITIES = [
     ("Driver.follow", "route revalidation (follow)"),
     ("Driver.walkableSegment", "route revalidation (follow)"),
     ("RouteSearch.", "route search"),
+    ("Driver.lambda$beginSearch", "route search"),
     ("Driver.start", "plan setup (start, goal)"),
     ("Driver.resolveGoal", "plan setup (start, goal)"),
     ("Driver.steer", "deferred steering"),
