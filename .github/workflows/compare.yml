@@ -48,7 +48,7 @@ jobs:
           path: cand
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.base || (github.ref_name == 'phase/2.2.0-navigation-performance' && 'phase/2.2.0-integration') || 'phase/benchmark-infrastructure' }}
+          ref: ${{ github.event.inputs.base || (github.ref_name == 'phase/2.2.0-navigation-performance' && 'phase/2.2.0-integration') || (github.ref_name == 'phase/2.2.0-group-routes' && 'phase/2.2.0-navigation-performance') || 'phase/benchmark-infrastructure' }}
           path: base
       - uses: actions/setup-java@v4
         with:
