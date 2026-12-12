@@ -1,0 +1,350 @@
+package dev.chunkobservatory.benchmark;
+
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.SplittableRandom;
+
+import dev.chunkobservatory.api.Cognition;
+import dev.chunkobservatory.api.Movement;
+import dev.chunkobservatory.api.Observatory;
+import dev.chunkobservatory.api.RouteSearch;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Navigation workload on a dedicated server: pigs walk to goals in an arena with obstacles.
+ *
+ * <p>For every population the benchmark measures three phases with the same arena and spawn layout:
+ * {@code none} (pigs without goals, the entity baseline), {@code learnerlib} (the same pigs driven by
+ * LearnerLib agents) and {@code vanilla} (fresh pigs with their vanilla goals, a reference with
+ * different behaviour). OBS_WORK_MODE selects {@code wander} (each agent picks its own goal) or
+ * {@code converge} (groups of 25 neighbouring agents move in formation to a shared target, the case
+ * for shared route work). Pigs occupy about 16 blocks of floor each at every population.
+ */
+@EventBusSubscriber(modid = "chunkobservatory")
+public final class WorkloadBenchmark {
+    private static final int[] COUNTS = intList("OBS_BENCH_COUNTS", new int[]{0, 25, 100, 250, 500, 1000});
+    private static final int WARMUP = intEnv("OBS_BENCH_WARMUP", 200);
+    private static final int SAMPLES = intEnv("OBS_BENCH_SAMPLES", 400);
+    private static final String RUN = System.getenv().getOrDefault("OBS_BENCH_RUN", "local");
+    private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
+    private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,vanilla").split(",");
+    private static final int GOAL_RADIUS = 12;
+    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
+    private static final Observatory.Settings SETTINGS = new Observatory.Settings(4, 8, 32, false, false, false);
+    private static final com.sun.management.ThreadMXBean THREADS =
+            (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+
+    private static final ArrayList<Pig> mobs = new ArrayList<>();
+    private static final ArrayList<BlockPos> anchors = new ArrayList<>();
+    private static final long[] ticks = new long[SAMPLES];
+    private static final long[] agentTimes = new long[SAMPLES];
+    private static Observatory api;
+    private static ServerLevel level;
+    private static BlockPos center;
+    private static int floorY;
+    private static int half;
+    /** Half side of the area that the current count occupies: about 16 blocks of floor per pig. */
+    private static int area;
+    private static long[] issued = new long[0];
+    private static boolean[] settled = new boolean[0];
+    private static int[] groupOf = new int[0];
+    private static int position;
+    private static int phase;
+    private static int phaseTick;
+    private static long started;
+    private static long maxTick, cpuStart, allocationStart, gcCountStart, gcTimeStart, callbacks;
+    private static Movement.Counters navigationStart;
+    private static long goals, arrivals, blocked;
+    private static long[] measuredGoals = new long[3];
+
+    @SubscribeEvent
+    public static void start(ServerStartedEvent event) {
+        var server = event.getServer();
+        api = Observatory.get(server);
+        level = server.overworld();
+        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server);
+        level.getGameRules().getRule(GameRules.RULE_MAX_ENTITY_CRAMMING).set(0, server);
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
+        server.tickRateManager().setTickRate(100);
+        var spawn = level.getSharedSpawnPos();
+        center = new BlockPos((spawn.getX() >> 4 << 4) + 8, 0, (spawn.getZ() >> 4 << 4) + 8);
+        int maxCount = Arrays.stream(COUNTS).max().orElse(0);
+        // Constant density: about one pig per 16 blocks of floor, at least a 48 x 48 arena.
+        half = Math.max(24, (int) Math.ceil(Math.sqrt(maxCount * 16.0) / 2));
+        for (int cx = (center.getX() - half - 16) >> 4; cx <= (center.getX() + half + 16) >> 4; cx++) {
+            for (int cz = (center.getZ() - half - 16) >> 4; cz <= (center.getZ() + half + 16) >> 4; cz++) {
+                level.setChunkForced(cx, cz, true);
+            }
+        }
+        floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ());
+        buildObstacles();
+        System.out.println("OBS_WORK count,mode,phase,tick_mean_ms,tick_median_ms,tick_p95_ms,tick_p99_ms,tick_max_ms,"
+                + "ai_mean_ms,ai_p99_ms,callbacks,server_cpu_ms,allocated_mb,gc_count,gc_ms,heap_used_mb,"
+                + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,run");
+        System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
+                System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
+                Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
+        prepare();
+    }
+
+    /** Short walls every eight blocks so that routes need detours; deterministic for every run. */
+    private static void buildObstacles() {
+        // A closed fence keeps vanilla pigs inside the forced chunks; goals never reach it.
+        for (int i = -half - 1; i <= half; i++) {
+            for (var base : new BlockPos[]{center.offset(i, 0, -half - 1), center.offset(i, 0, half),
+                    center.offset(-half - 1, 0, i), center.offset(half, 0, i)}) {
+                level.setBlockAndUpdate(base.atY(floorY), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(base.atY(floorY + 1), Blocks.STONE.defaultBlockState());
+            }
+        }
+        var random = new SplittableRandom(731042);
+        for (int x = -half + 4; x < half - 4; x += 8) {
+            for (int z = -half + 4; z < half - 4; z += 8) {
+                boolean alongX = random.nextBoolean();
+                int length = 3 + random.nextInt(3);
+                for (int i = 0; i < length; i++) {
+                    var base = center.offset(alongX ? x + i : x, 0, alongX ? z : z + i).atY(floorY);
+                    level.setBlockAndUpdate(base, Blocks.STONE.defaultBlockState());
+                    level.setBlockAndUpdate(base.above(), Blocks.STONE.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private static void prepare() {
+        for (Pig pig : mobs) {
+            var agent = api.agent(pig);
+            if (agent != null) {
+                agent.detach();
+            }
+            pig.discard();
+        }
+        mobs.clear();
+        anchors.clear();
+        int count = COUNTS[position];
+        area = Math.min(half, Math.max(8, (int) Math.ceil(Math.sqrt(count * 16.0) / 2)));
+        int side = Math.max(1, (int) Math.ceil(Math.sqrt(count)));
+        double spacing = (area * 2 - 4) / (double) side;
+        int groupsPerRow = (side + 4) / 5;
+        issued = new long[count];
+        settled = new boolean[count];
+        groupOf = new int[count];
+        var sums = new java.util.HashMap<Integer, long[]>();
+        var random = new SplittableRandom(97L * count + 13);
+        for (int index = 0; index < count; index++) {
+            double x = center.getX() - area + 2 + (index % side + 0.5) * spacing;
+            double z = center.getZ() - area + 2 + (index / side + 0.5) * spacing;
+            // Converge groups are 5 x 5 blocks of neighbouring pigs, so members start close together.
+            groupOf[index] = (index / side / 5) * groupsPerRow + (index % side) / 5;
+            var pig = EntityType.PIG.create(level);
+            if (!PHASES[phase].equals("vanilla")) {
+                pig.goalSelector.removeAllGoals(goal -> true);
+                pig.targetSelector.removeAllGoals(goal -> true);
+            }
+            pig.setPersistenceRequired();
+            // Spawn at a block centre (an eye box near a wall counts as inside it and suffocates);
+            // cells inside an obstacle move east, as goals do.
+            x = Math.floor(x) + 0.5;
+            z = Math.floor(z) + 0.5;
+            for (int i = 0; i < 6 && !level.getBlockState(BlockPos.containing(x, floorY, z)).isAir(); i++) {
+                x += 1;
+            }
+            pig.moveTo(x, floorY, z, random.nextFloat() * 360, 0);
+            if (!level.addFreshEntity(pig)) {
+                throw new IllegalStateException("Could not create workload entity");
+            }
+            mobs.add(pig);
+            var sum = sums.computeIfAbsent(groupOf[index], key -> new long[3]);
+            sum[0] += pig.getBlockX();
+            sum[1] += pig.getBlockZ();
+            sum[2]++;
+        }
+        for (int group = 0; sums.containsKey(group); group++) {
+            var sum = sums.get(group);
+            anchors.add(new BlockPos((int) (sum[0] / sum[2]), floorY, (int) (sum[1] / sum[2])));
+        }
+        if (PHASES[phase].equals("learnerlib")) {
+            for (int index = 0; index < mobs.size(); index++) {
+                attach(mobs.get(index), index);
+            }
+        }
+        phaseTick = 0;
+        callbacks = 0;
+        goals = arrivals = blocked = 0;
+    }
+
+    private static void attach(Pig pig, int index) {
+        var random = new SplittableRandom(index * 7919L + 17);
+        api.attach(pig, ID, SETTINGS, agent -> {
+            var driver = agent.movement();
+            var state = driver.state();
+            boolean finished = state == Movement.State.IDLE || state == Movement.State.ARRIVED
+                    || state == Movement.State.BLOCKED;
+            // Each attempt's outcome counts once, however many decisions observe it.
+            if (!finished) {
+                settled[index] = false;
+            } else if (state != Movement.State.IDLE && !settled[index]) {
+                settled[index] = true;
+                if (state == Movement.State.ARRIVED) arrivals++;
+                else blocked++;
+            }
+            if (finished) {
+                var target = goal(agent.mob(), index, random, agent.now());
+                // Wander picks a new goal after every outcome; converge waits for the group's next goal
+                // (the driver retries a blocked route by itself).
+                if (state == Movement.State.IDLE || MODE.equals("wander") || target.asLong() != issued[index]) {
+                    goals++;
+                    issued[index] = target.asLong();
+                    settled[index] = false;
+                    driver.moveTo(target, RouteSearch.Mode.GROUND, 1.0);
+                }
+            }
+            return Cognition.Status.RUNNING;
+        });
+    }
+
+    private static BlockPos goal(net.minecraft.world.entity.Mob pig, int index, SplittableRandom random, long now) {
+        if (MODE.equals("converge")) {
+            // A group's target moves every 160 ticks; members keep a 5 x 5 formation two blocks apart
+            // around it, so their routes overlap without all ending on one block.
+            int group = groupOf[index];
+            var groupRandom = new SplittableRandom(group * 31L + (now / 160));
+            var target = anchors.get(group).offset(groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1), 0,
+                    groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1));
+            int slot = index % 25;
+            return clamp(target.offset((slot % 5 - 2) * 2, 0, (slot / 5 - 2) * 2));
+        }
+        return clamp(pig.blockPosition().offset(random.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1), 0,
+                random.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1)));
+    }
+
+    private static BlockPos clamp(BlockPos pos) {
+        int x = Math.clamp(pos.getX(), center.getX() - area + 1, center.getX() + area - 2);
+        int z = Math.clamp(pos.getZ(), center.getZ() - area + 1, center.getZ() + area - 2);
+        var goal = new BlockPos(x, floorY, z);
+        // Goals inside an obstacle move to the nearest free cell along X.
+        for (int i = 0; i < 6 && !level.getBlockState(goal).isAir(); i++) {
+            goal = goal.east();
+        }
+        return goal;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void pre(ServerTickEvent.Pre event) {
+        started = System.nanoTime();
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void post(ServerTickEvent.Post event) {
+        if (api == null) {
+            return;
+        }
+        long elapsed = System.nanoTime() - started;
+        int index = phaseTick++ - WARMUP;
+        if (index < 0) {
+            return;
+        }
+        long thread = Thread.currentThread().threadId();
+        if (index == 0) {
+            maxTick = 0;
+            callbacks = 0;
+            cpuStart = THREADS.getThreadCpuTime(thread);
+            allocationStart = THREADS.getThreadAllocatedBytes(thread);
+            gcCountStart = gcCount();
+            gcTimeStart = gcMillis();
+            navigationStart = Movement.counters();
+            measuredGoals = new long[]{goals, arrivals, blocked};
+        }
+        var stats = api.stats();
+        ticks[index] = elapsed;
+        agentTimes[index] = stats.nanos();
+        maxTick = Math.max(maxTick, elapsed);
+        callbacks += stats.callbacks();
+        if (index == SAMPLES - 1) {
+            for (Pig pig : mobs) {
+                if (pig.isRemoved()) {
+                    throw new AssertionError("A workload pig was removed during the measurement: "
+                            + pig.getRemovalReason() + " at " + pig.position() + " in phase " + PHASES[phase]);
+                }
+            }
+            var nav = Movement.counters();
+            var runtime = Runtime.getRuntime();
+            System.out.printf(Locale.ROOT, "OBS_WORK %d,%s,%s,%s,%.4f,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s%n",
+                    COUNTS[position], MODE, PHASES[phase], summarize(ticks, true), maxTick / 1_000_000.0,
+                    summarize(agentTimes, false), callbacks,
+                    (THREADS.getThreadCpuTime(thread) - cpuStart) / 1_000_000.0,
+                    (THREADS.getThreadAllocatedBytes(thread) - allocationStart) / 1_048_576.0,
+                    gcCount() - gcCountStart, gcMillis() - gcTimeStart, (runtime.totalMemory() - runtime.freeMemory()) >> 20,
+                    goals - measuredGoals[0], arrivals - measuredGoals[1], blocked - measuredGoals[2],
+                    nav.searches() - navigationStart.searches(), nav.slices() - navigationStart.slices(),
+                    nav.polled() - navigationStart.polled(), nav.samples() - navigationStart.samples(),
+                    nav.sampleHits() - navigationStart.sampleHits(), nav.found() - navigationStart.found(),
+                    nav.failed() - navigationStart.failed(), RUN);
+            if (++phase == PHASES.length) {
+                phase = 0;
+                if (++position == COUNTS.length) {
+                    for (Pig pig : mobs) {
+                        var agent = api.agent(pig);
+                        if (agent != null) {
+                            agent.detach();
+                        }
+                    }
+                    if (api.stats().agents() != 0) {
+                        throw new AssertionError("Workload left managed agents");
+                    }
+                    System.out.println("OBS_WORK_DONE " + MODE);
+                    api = null;
+                    event.getServer().halt(false);
+                    return;
+                }
+            }
+            prepare();
+        }
+    }
+
+    private static String summarize(long[] samples, boolean full) {
+        long[] sorted = samples.clone();
+        Arrays.sort(sorted);
+        double mean = Arrays.stream(sorted).average().orElse(0) / 1_000_000;
+        double median = (sorted[SAMPLES / 2 - 1] + sorted[SAMPLES / 2]) / 2_000_000.0;
+        double p95 = sorted[(int) Math.ceil(SAMPLES * 0.95) - 1] / 1_000_000.0;
+        double p99 = sorted[(int) Math.ceil(SAMPLES * 0.99) - 1] / 1_000_000.0;
+        return full ? String.format(Locale.ROOT, "%.4f,%.4f,%.4f,%.4f", mean, median, p95, p99)
+                : String.format(Locale.ROOT, "%.4f,%.4f", mean, p99);
+    }
+
+    private static int intEnv(String name, int fallback) {
+        var value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : Integer.parseInt(value.trim());
+    }
+
+    private static int[] intList(String name, int[] fallback) {
+        var value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        return Arrays.stream(value.split(",")).map(String::trim).mapToInt(Integer::parseInt).toArray();
+    }
+
+    private static long gcCount() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(bean -> Math.max(0, bean.getCollectionCount())).sum();
+    }
+
+    private static long gcMillis() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(bean -> Math.max(0, bean.getCollectionTime())).sum();
+    }
+}

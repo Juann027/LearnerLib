@@ -62,6 +62,8 @@ public final class RouteSearch {
     private final HashMap<BlockPos, Integer> best = new HashMap<>();
     private List<BlockPos> path = List.of();
     private Status status = Status.SEARCHING;
+    /** Frontier entries removed so far; read by the movement diagnostics counters. */
+    long polled;
 
     public RouteSearch(Mode mode, BlockPos start, BlockPos goal, ToIntFunction<BlockPos> terrain, int limit) {
         this(mode, start, goal, terrain, (from, to) -> true, limit);
@@ -103,6 +105,7 @@ public final class RouteSearch {
         }
         while (work-- > 0 && status == Status.SEARCHING) {
             var current = frontier.poll();
+            polled++;
             if (current == null) {
                 finish(Status.UNREACHABLE);
                 break;

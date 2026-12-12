@@ -48,6 +48,28 @@ public final class Movement {
                               Failure lastFailure, int reused) {}
 
     /**
+     * Cumulative navigation counters of every {@link Driver} on the server thread, for diagnostics and
+     * benchmarks. Values only grow; subtract two snapshots to measure an interval.
+     *
+     * @param searches route searches started, including local repairs and the cardinal retry
+     * @param slices calls that advanced a search
+     * @param polled frontier entries removed by those searches
+     * @param samples terrain samples requested by searches (not counted by the 2.2.0 terrain model: 0)
+     * @param sampleHits samples answered from a cache (not counted by the 2.2.0 terrain model: 0)
+     * @param found searches that produced a route
+     * @param failed searches that ended unreachable or at the node limit
+     */
+    public record Counters(long searches, long slices, long polled, long samples, long sampleHits, long found,
+                           long failed) {}
+
+    private static long totalSearches, totalSlices, totalPolled, totalFound, totalFailed;
+
+    /** Reads the counters. Call from the server thread that runs the drivers. */
+    public static Counters counters() {
+        return new Counters(totalSearches, totalSlices, totalPolled, 0, 0, totalFound, totalFailed);
+    }
+
+    /**
      * Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl.
      *
      * <p>Since 2.2.0 ground terrain is evaluated from collision shapes: the body rests on the
@@ -249,7 +271,14 @@ public final class Movement {
                 state = State.PLANNING;
             }
             int slice = Math.clamp(work, 1, 32);
+            long before = search.polled;
             var result = search.advance(slice);
+            totalSlices++;
+            totalPolled += search.polled - before;
+            if (result != RouteSearch.Status.SEARCHING) {
+                if (result == RouteSearch.Status.FOUND) totalFound++;
+                else totalFailed++;
+            }
             if (result == RouteSearch.Status.LIMIT && tail == null && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
                 expansions += search.expanded();
                 cardinalRetry = true;
@@ -417,6 +446,7 @@ public final class Movement {
 
         private RouteSearch beginSearch(BlockPos from, BlockPos to, int limit) {
             searches++;
+            totalSearches++;
             var terrain = model;
             ToIntFunction<BlockPos> cost = penalty == null
                     ? pos -> terrain.cost(pos.getX(), pos.getY(), pos.getZ())
