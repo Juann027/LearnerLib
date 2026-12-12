@@ -22,6 +22,7 @@ METRICS = [
     ("ai_p99_ms", "AI p99 ms"), ("server_cpu_ms", "Server CPU ms"), ("allocated_mb", "Alloc MB"),
     ("searches", "Searches"), ("polled", "Nodes polled"), ("samples", "Samples"),
     ("goals", "Goals"), ("arrivals", "Arrivals"), ("blocked", "Blocked"),
+    ("entity_ms", "Pig tick ms"), ("walked", "Walked"), ("wall_ticks", "Wall ticks"),
 ]
 
 
@@ -46,6 +47,8 @@ def main():
             continue
         entry = {"count": key[0], "mode": key[1], "phase": key[2], "rounds": len(rounds), "metrics": {}}
         for metric, _ in METRICS:
+            if metric not in rounds[0]["base"]:
+                continue
             base = [r["base"][metric] for r in rounds]
             cand = [r["cand"][metric] for r in rounds]
             changes = [100.0 * (c - b) / b for b, c in zip(base, cand) if b]
@@ -64,7 +67,10 @@ def main():
     for entry in results:
         cells = []
         for metric, _ in METRICS:
-            m = entry["metrics"][metric]
+            m = entry["metrics"].get(metric)
+            if m is None:
+                cells.append("")
+                continue
             if m["change_pct_median"] is None:
                 cells.append(f"{m['base_median']:g} → {m['cand_median']:g}")
             else:
