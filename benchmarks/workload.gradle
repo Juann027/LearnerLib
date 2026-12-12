@@ -1,0 +1,10 @@
+// Navigation workload: ./gradlew -I benchmarks/workload.gradle runServer in a disposable flat world.
+// OBS_WORK_MODE=wander|converge, OBS_BENCH_COUNTS, OBS_BENCH_WARMUP, OBS_BENCH_SAMPLES and OBS_BENCH_RUN tune the run.
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/workload/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/benchmark/**'
+        }
+    }
+}

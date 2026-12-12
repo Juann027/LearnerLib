@@ -288,7 +288,14 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         callbacks = 0;
         engaged = 0;
         if (due.isEmpty() || due.first().due > tick) {
-            nanos = 0;
+            if (backlogged) {
+                // A tick between backlogged serves: deferred routes keep their heading.
+                long start = System.nanoTime();
+                steerAll();
+                nanos = System.nanoTime() - start;
+            } else {
+                nanos = 0;
+            }
             backlogged = false;
             pressure(false);
             return;
@@ -347,12 +354,23 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                 detach(agent.mob);
             }
         }
-        nanos = System.nanoTime() - start;
+        boolean wasBacklogged = backlogged;
         backlogged = !due.isEmpty() && due.first().due <= tick;
         if (backlogged) {
             deferred++;
         }
+        if (backlogged || wasBacklogged) {
+            // Deferred and every-other-tick routes keep their validated heading instead of stopping.
+            steerAll();
+        }
+        nanos = System.nanoTime() - start;
         pressure(backlogged);
+    }
+
+    private void steerAll() {
+        for (var agent : agents.values()) {
+            agent.movement.steer(agent.level.getGameTime());
+        }
     }
 
     /**

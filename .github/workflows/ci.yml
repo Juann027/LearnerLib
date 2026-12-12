@@ -1,0 +1,185 @@
+name: CI
+
+# Compiles the mod, runs the Gradle test suite, starts a real NeoForge dedicated server with the
+# integration arena and records the scheduler benchmark. Benchmark numbers from shared GitHub
+# runners are noisy and are only comparable inside the same workflow run.
+
+on:
+  push:
+    branches: [main, 'phase/**', 'claude/**']
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      counts:
+        description: Comma-separated entity counts for the scheduler benchmark
+        default: '0,25,100,250,500,1000,2000'
+      repetitions:
+        description: Measured repetitions of the scheduler benchmark
+        default: '3'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  build:
+    name: Build and Gradle tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build (includes trackerTest)
+        run: ./gradlew --console=plain build --stacktrace
+      - name: Route search microbenchmark (no server)
+        run: |
+          ./gradlew --console=plain -q routeBench | tee build/route-bench.log
+          { echo "## Route search microbenchmark"; echo '```'; grep -E "OBS_ROUTE_(ENV|SUMMARY)" build/route-bench.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record environment
+        if: always()
+        run: |
+          mkdir -p build/ci
+          { echo "commit=$GITHUB_SHA"; nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-output
+          path: |
+            build/libs/*.jar
+            build/ci/environment.txt
+          if-no-files-found: warn
+
+  server-smoke:
+    name: Dedicated server arena
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Examples arena on a dedicated server
+        run: ci/run-server.sh 900 build/ci/examples.log "OBS_EXAMPLES PASS" -I examples/run.gradle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: server-smoke-logs
+          path: |
+            build/ci/*.log
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: ignore
+
+  scheduler-benchmark:
+    name: Scheduler benchmark
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '0,25,100,250,500,1000,2000' }}
+      REPETITIONS: ${{ github.event.inputs.repetitions || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Warmup run (discarded)
+        run: OBS_BENCH_RUN=warmup ci/run-server.sh 900 build/ci/bench-warmup.log "OBS_BENCH ${OBS_BENCH_COUNTS##*,},true" -I benchmarks/run.gradle || true
+      - name: Measured runs
+        run: |
+          for i in $(seq 1 "$REPETITIONS"); do
+            OBS_BENCH_RUN="r$i" ci/run-server.sh 900 "build/ci/bench-r$i.log" "OBS_BENCH ${OBS_BENCH_COUNTS##*,},true" -I benchmarks/run.gradle
+            grep -qF "OBS_RUNTIME PASS continuous" "build/ci/bench-r$i.log"
+          done
+      - name: Profiled run (JFR, not part of the statistics)
+        run: |
+          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=1000,2000 OBS_JFR_FILE="$PWD/build/ci/scheduler.jfr" \
+            ci/run-server.sh 900 build/ci/bench-jfr.log "OBS_BENCH 2000,true" -I ci/jfr.gradle -I benchmarks/run.gradle
+      - name: Summarize
+        run: |
+          mkdir -p build/ci/bench
+          python3 -I benchmarks/tools/summarize_scheduler.py build/ci/bench build/ci/bench-r*.log | tee build/ci/bench/summary.md
+          { echo "## Scheduler benchmark ($REPETITIONS runs, medians)"; cat build/ci/bench/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          for view in hot-methods gc-pauses allocation-by-class cpu-load; do
+            jfr view --width 200 "$view" build/ci/scheduler.jfr > "build/ci/bench/jfr-$view.txt" 2>&1 || true
+            echo "=== JFR $view"; head -60 "build/ci/bench/jfr-$view.txt"
+          done
+          { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/bench/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scheduler-benchmark
+          path: |
+            build/ci/
+            run/crash-reports/
+          if-no-files-found: ignore
+
+  navigation-workload:
+    name: Navigation workload (${{ matrix.mode }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wander, converge]
+    env:
+      OBS_WORK_MODE: ${{ matrix.mode }}
+      OBS_BENCH_COUNTS: '0,25,100,250,500,1000'
+      REPETITIONS: ${{ github.event.inputs.repetitions || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Warmup run (discarded)
+        run: OBS_BENCH_RUN=warmup OBS_BENCH_COUNTS=100 ci/run-server.sh 900 build/ci/work-warmup.log "OBS_WORK_DONE" -I benchmarks/workload.gradle || true
+      - name: Measured runs
+        run: |
+          for i in $(seq 1 "$REPETITIONS"); do
+            OBS_BENCH_RUN="r$i" ci/run-server.sh 1500 "build/ci/work-r$i.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
+          done
+      - name: Profiled run (JFR, not part of the statistics)
+        run: |
+          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=1000 OBS_BENCH_SAMPLES=3000 OBS_WORK_PHASES=learnerlib OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
+            ci/run-server.sh 900 build/ci/work-jfr.log "OBS_WORK_DONE" -I ci/jfr.gradle -I benchmarks/workload.gradle
+      - name: Summarize
+        run: |
+          mkdir -p build/ci/work
+          python3 -I benchmarks/tools/summarize_workload.py build/ci/work build/ci/work-r*.log | tee build/ci/work/summary.md
+          { echo "## Navigation workload, $OBS_WORK_MODE ($REPETITIONS runs, medians)"; cat build/ci/work/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          for view in hot-methods gc-pauses allocation-by-class allocation-by-site cpu-load; do
+            jfr view --width 220 "$view" build/ci/workload.jfr > "build/ci/work/jfr-$view.txt" 2>&1 || true
+            echo "=== JFR $view"; head -60 "build/ci/work/jfr-$view.txt"
+          done
+          jfr print --json --events jdk.ExecutionSample build/ci/workload.jfr > build/ci/work/samples.json
+          python3 -I benchmarks/tools/jfr_focus.py build/ci/work/samples.json | tee build/ci/work/jfr-focus.txt
+          { echo '### Server-thread profile, 1000 agents'; echo '```'; head -40 build/ci/work/jfr-focus.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/work/environment.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: navigation-workload-${{ matrix.mode }}
+          path: |
+            build/ci/
+            run/crash-reports/
+          if-no-files-found: ignore
