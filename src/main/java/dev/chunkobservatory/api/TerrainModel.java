@@ -58,12 +58,16 @@ final class TerrainModel {
     private final Box box = new Box();
     private boolean caching = true;
     // Per-revalidation memo (since 2.2.0): while the node cache is off, a route step evaluates the
-    // same few cells several times (waypoint floor, usability, edge, segment). A tiny array memo,
+    // same few cells several times (waypoint floor, usability, edge, segment). A small memo,
     // reset at every revalidation, removes the repeats without keeping world data across ticks.
-    private static final int MEMO = 8;
+    // 64 direct-mapped slots, each stamped with the revalidation it belongs to, so starting a new
+    // revalidation forgets everything by bumping the stamp. A slot clash only costs a re-evaluation.
+    private static final int MEMO = 64;
     private final long[] memoKeys = new long[MEMO];
     private final int[] memoValues = new int[MEMO];
-    private int memoSize = -1;
+    private final int[] memoStamps = new int[MEMO];
+    private int memoStamp;
+    private boolean memoActive;
     private int lastCost;
     /** The last two node-cache answers; {@link Long#MIN_VALUE} is no packed block position in range. */
     private long recentKey = Long.MIN_VALUE, olderKey = Long.MIN_VALUE;
@@ -90,19 +94,23 @@ final class TerrainModel {
 
     void caching(boolean enabled) {
         caching = enabled;
-        memoSize = -1;
+        memoActive = false;
         forgetRecent();
     }
 
     /** Disables the node cache and starts an empty memo that lives until the next call to this or {@link #caching}. */
     void revalidating() {
         caching = false;
-        memoSize = 0;
+        memoActive = true;
+        if (++memoStamp == 0) {
+            java.util.Arrays.fill(memoStamps, 0);
+            memoStamp = 1;
+        }
     }
 
     /** Ends the revalidation memo; the node-cache setting is unchanged. */
     void endRevalidation() {
-        memoSize = -1;
+        memoActive = false;
     }
 
     private int lookup(long key, int x, int y, int z) {
@@ -129,21 +137,19 @@ final class TerrainModel {
             return known;
         }
         revalidationLookups++;
-        if (memoSize < 0) {
+        if (!memoActive) {
             revalidationEvaluations++;
             return evaluate(x, y, z);
         }
-        int filled = Math.min(memoSize, MEMO);
-        for (int i = 0; i < filled; i++) {
-            if (memoKeys[i] == key) {
-                return memoValues[i];
-            }
+        int slot = (int) it.unimi.dsi.fastutil.HashCommon.mix(key) & (MEMO - 1);
+        if (memoStamps[slot] == memoStamp && memoKeys[slot] == key) {
+            return memoValues[slot];
         }
         revalidationEvaluations++;
         int result = evaluate(x, y, z);
-        int slot = memoSize++ % MEMO;
         memoKeys[slot] = key;
         memoValues[slot] = result;
+        memoStamps[slot] = memoStamp;
         return result;
     }
 
