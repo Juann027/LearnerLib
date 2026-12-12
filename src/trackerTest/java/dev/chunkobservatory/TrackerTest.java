@@ -35,6 +35,7 @@ public final class TrackerTest {
             commandRegistration();
             FrameworkTest.run();
             dev.chunkobservatory.api.WorldRouteTest.run();
+            dev.chunkobservatory.api.RouteEquivalenceTest.run();
             ResidenceTest.run();
             System.out.println("OK: visitas, contadores, dimensoes, regioes, reinicio, recuperacao e comandos.");
         } finally {

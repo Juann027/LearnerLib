@@ -1,0 +1,91 @@
+# Paired A/B benchmark: the base ref and the candidate run alternately on the same runner with the
+# candidate's benchmark harness, so hardware and harness differences cancel out.
+name: Compare
+
+on:
+  push:
+    branches: ['phase/navigation-performance']
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref
+        default: phase/benchmark-infrastructure
+      counts:
+        description: Agent counts
+        default: '25,100,250,500,1000'
+      rounds:
+        description: Paired rounds (each runs base and candidate)
+        default: '4'
+
+concurrency:
+  group: compare-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  workload:
+    name: Paired workload (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wander, converge]
+    env:
+      OBS_WORK_MODE: ${{ matrix.mode }}
+      OBS_WORK_PHASES: learnerlib
+      OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '25,100,250,500,1000' }}
+      ROUNDS: ${{ github.event.inputs.rounds || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cand
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.base || 'phase/benchmark-infrastructure' }}
+          path: base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Use the candidate's harness for both sides
+        run: |
+          rm -rf base/ci base/benchmarks/workload.gradle base/benchmarks/src/workload base/benchmarks/tools
+          cp -r cand/ci base/ci
+          cp -r cand/benchmarks/workload.gradle cand/benchmarks/tools base/benchmarks/
+          mkdir -p base/benchmarks/src && cp -r cand/benchmarks/src/workload base/benchmarks/src/
+          { echo "base $(git -C base rev-parse HEAD)"; echo "cand $(git -C cand rev-parse HEAD)"; nproc; lscpu | head -15; } | tee refs.txt
+      - name: Warmup (discarded)
+        run: |
+          for side in base cand; do
+            (cd $side && OBS_BENCH_RUN=warmup OBS_BENCH_COUNTS=100 ci/run-server.sh 900 build/ci/warmup.log OBS_WORK_DONE -I benchmarks/workload.gradle) || true
+          done
+      - name: Interleaved rounds
+        run: |
+          mkdir -p logs
+          for round in $(seq 1 "$ROUNDS"); do
+            # ABBA order cancels slow drift across the job.
+            if [ $((round % 2)) -eq 1 ]; then order="base cand"; else order="cand base"; fi
+            for side in $order; do
+              (cd $side && OBS_BENCH_RUN="$side-r$round" ci/run-server.sh 1800 "$PWD/../logs/$side-r$round.log" OBS_WORK_DONE -I benchmarks/workload.gradle)
+            done
+          done
+      - name: Compare
+        run: |
+          python3 -I cand/benchmarks/tools/compare_workload.py out logs/*.log
+          { echo "## Paired workload, $OBS_WORK_MODE ($ROUNDS rounds)"; echo; cat refs.txt | head -2; echo; cat out/compare.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare-${{ matrix.mode }}
+          path: |
+            logs/
+            out/
+            refs.txt
+          if-no-files-found: ignore

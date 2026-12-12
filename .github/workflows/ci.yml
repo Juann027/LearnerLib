@@ -41,6 +41,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build (includes trackerTest)
         run: ./gradlew --console=plain build --stacktrace
+      - name: Route search microbenchmark (no server)
+        run: |
+          ./gradlew --console=plain -q routeBench | tee build/route-bench.log
+          { echo "## Route search microbenchmark"; echo '```'; grep -E "OBS_ROUTE_(ENV|SUMMARY)" build/route-bench.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Record environment
         if: always()
         run: |

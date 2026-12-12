@@ -58,6 +58,14 @@ tasks.register('trackerTest', JavaExec) {
     workingDir layout.buildDirectory
 }
 
+// Route search microbenchmark (2.1.7 implementation against the current one); not part of check.
+tasks.register('routeBench', JavaExec) {
+    dependsOn tasks.named('trackerTestClasses')
+    classpath = sourceSets.trackerTest.runtimeClasspath
+    mainClass = 'dev.chunkobservatory.api.RouteBench'
+    jvmArgs '-Xms1g', '-Xmx1g'
+}
+
 tasks.named('check') {
     dependsOn trackerTest
 }
