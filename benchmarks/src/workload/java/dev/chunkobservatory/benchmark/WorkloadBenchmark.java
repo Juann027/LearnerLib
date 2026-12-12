@@ -381,14 +381,15 @@ public final class WorkloadBenchmark {
         var names = new String[]{"totalTimeouts", "totalInvalidated", "totalRepairs", "totalCardinalRetries",
                 "timeoutsInReach", "timeoutsNear", "timeoutsFar", "timeoutsAtTurn", "timeoutsEntityAtWaypoint", "timeoutsWallContact", "heldSkips", "heldWaits"};
         var result = new long[names.length];
-        try {
-            for (int i = 0; i < names.length; i++) {
+        for (int i = 0; i < names.length; i++) {
+            // Each counter on its own: older builds have some of them.
+            try {
                 var field = Movement.class.getDeclaredField(names[i]);
                 field.setAccessible(true);
                 result[i] = field.getLong(null);
+            } catch (ReflectiveOperationException | RuntimeException absent) {
+                result[i] = 0;
             }
-        } catch (ReflectiveOperationException | RuntimeException absent) {
-            java.util.Arrays.fill(result, 0);
         }
         return result;
     }
