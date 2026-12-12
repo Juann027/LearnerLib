@@ -73,6 +73,8 @@ public final class Movement {
     private static long totalTimeouts, totalInvalidated, totalRepairs, totalCardinalRetries;
     /** Timeouts by the closest approach to the waypoint: within 0.63 blocks (the reach), within 1.5, farther; and at a held turn. */
     private static long timeoutsInReach, timeoutsNear, timeoutsFar, timeoutsAtTurn;
+    /** Timeouts with another entity's box over the waypoint, and with the mob touching a wall. */
+    private static long timeoutsEntityAtWaypoint, timeoutsWallContact;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -644,6 +646,12 @@ public final class Movement {
                     timeoutsNear++;
                 } else {
                     timeoutsFar++;
+                }
+                if (mob.horizontalCollision) timeoutsWallContact++;
+                double half = mob.getBbWidth() / 2;
+                if (!level.getEntities(mob, new net.minecraft.world.phys.AABB(target.x - half, target.y, target.z - half,
+                        target.x + half, target.y + mob.getBbHeight(), target.z + half), other -> other.isPushable()).isEmpty()) {
+                    timeoutsEntityAtWaypoint++;
                 }
                 failure = Failure.STUCK;
                 resetPlan();
