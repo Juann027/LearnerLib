@@ -71,6 +71,8 @@ public final class Movement {
      * retry after a search hit its node limit.
      */
     private static long totalTimeouts, totalInvalidated, totalRepairs, totalCardinalRetries;
+    /** Timeouts by the closest approach to the waypoint: within 0.63 blocks (the reach), within 1.5, farther; and at a held turn. */
+    private static long timeoutsInReach, timeoutsNear, timeoutsFar, timeoutsAtTurn;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -635,6 +637,14 @@ public final class Movement {
             }
             if (++age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
                 totalTimeouts++;
+                if (closest * closest < 0.40) {
+                    timeoutsInReach++;
+                    if (turnsHere(level)) timeoutsAtTurn++;
+                } else if (closest < 1.5) {
+                    timeoutsNear++;
+                } else {
+                    timeoutsFar++;
+                }
                 failure = Failure.STUCK;
                 resetPlan();
                 replans++;

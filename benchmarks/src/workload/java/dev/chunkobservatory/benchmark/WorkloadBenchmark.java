@@ -99,7 +99,7 @@ public final class WorkloadBenchmark {
     private static long[] chunkStart = new long[2];
     private static long[] steerStart = new long[4];
     private static long[] terrainStart = new long[4];
-    private static long[] dropStart = new long[4];
+    private static long[] dropStart = new long[8];
     private static double[] lastX = new double[0], lastZ = new double[0];
     /**
      * Wall contacts split by what the pig was doing (since 2.2.0 crowding work): walking a route
@@ -191,7 +191,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,overlap_same_group_pct,overlap_standing_waiting,overlap_standing_planning,overlap_standing_done,route_timeouts,route_invalidated,route_repairs,cardinal_retries,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,overlap_walking_pct,overlap_standing_pct,overlap_into_standing_pct,overlap_same_group_pct,overlap_standing_waiting,overlap_standing_planning,overlap_standing_done,route_timeouts,route_invalidated,route_repairs,cardinal_retries,timeouts_in_reach,timeouts_near,timeouts_far,timeouts_at_turn,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s entity=%s terrain=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, ENTITY, TERRAIN, half * 2, RUN);
@@ -378,10 +378,12 @@ public final class WorkloadBenchmark {
      * that count them; zeros otherwise. Private counters, read reflectively.
      */
     private static long[] routeDrops() {
-        var result = new long[4];
+        var names = new String[]{"totalTimeouts", "totalInvalidated", "totalRepairs", "totalCardinalRetries",
+                "timeoutsInReach", "timeoutsNear", "timeoutsFar", "timeoutsAtTurn"};
+        var result = new long[names.length];
         try {
-            for (int i = 0; i < 4; i++) {
-                var field = Movement.class.getDeclaredField(new String[]{"totalTimeouts", "totalInvalidated", "totalRepairs", "totalCardinalRetries"}[i]);
+            for (int i = 0; i < names.length; i++) {
+                var field = Movement.class.getDeclaredField(names[i]);
                 field.setAccessible(true);
                 result[i] = field.getLong(null);
             }
@@ -434,7 +436,7 @@ public final class WorkloadBenchmark {
         System.gc();
         var runtime = Runtime.getRuntime();
         long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%.2f,%.1f,%.1f,%d,%d,%d,%d,%d,%d,%d,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%.2f,%.2f,%.1f,%.1f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
@@ -451,6 +453,8 @@ public final class WorkloadBenchmark {
                 standCrowdedWaiting, standCrowdedPlanning, standCrowdedDone,
                 routeDrops()[0] - dropStart[0], routeDrops()[1] - dropStart[1],
                 routeDrops()[2] - dropStart[2], routeDrops()[3] - dropStart[3],
+                routeDrops()[4] - dropStart[4], routeDrops()[5] - dropStart[5],
+                routeDrops()[6] - dropStart[6], routeDrops()[7] - dropStart[7],
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
     }
 
