@@ -158,7 +158,7 @@ jobs:
           done
       - name: Profiled run (JFR, not part of the statistics)
         run: |
-          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=500 OBS_WORK_PHASES=learnerlib OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
+          OBS_BENCH_RUN=jfr OBS_BENCH_COUNTS=1000 OBS_BENCH_SAMPLES=3000 OBS_WORK_PHASES=learnerlib OBS_JFR_FILE="$PWD/build/ci/workload.jfr" \
             ci/run-server.sh 900 build/ci/work-jfr.log "OBS_WORK_DONE" -I ci/jfr.gradle -I benchmarks/workload.gradle
       - name: Summarize
         run: |
@@ -169,6 +169,9 @@ jobs:
             jfr view --width 220 "$view" build/ci/workload.jfr > "build/ci/work/jfr-$view.txt" 2>&1 || true
             echo "=== JFR $view"; head -60 "build/ci/work/jfr-$view.txt"
           done
+          jfr print --json --events jdk.ExecutionSample build/ci/workload.jfr > build/ci/work/samples.json
+          python3 -I benchmarks/tools/jfr_focus.py build/ci/work/samples.json | tee build/ci/work/jfr-focus.txt
+          { echo '### Server-thread profile, 1000 agents'; echo '```'; head -40 build/ci/work/jfr-focus.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/work/environment.txt
       - uses: actions/upload-artifact@v4
         if: always()

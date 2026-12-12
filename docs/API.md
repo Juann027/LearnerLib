@@ -64,7 +64,7 @@ A API retorna `true` quando despacha a chamada ao GeckoLib. O mod consumidor def
 
 ## Agendamento e visão na versão 2.1.2
 
-Os intervalos de `Settings` controlam a frequência de percepção e decisão. Uma rota em `PLANNING` ou `MOVING` pode avançar a cada tick dentro do orçamento global. Uma rota bloqueada volta a ser avaliada nas decisões seguintes. Em `Stats`, `callbacks` conta atendimentos do agendador, incluindo os dedicados apenas ao movimento. Um mod que precisa medir decisões deve contá-las no próprio programa.
+Os intervalos de `Settings` controlam a frequência de percepção e decisão. Uma rota em `PLANNING` ou `MOVING` pode avançar a cada tick dentro do orçamento global. Uma rota bloqueada volta a ser avaliada nas decisões seguintes. Em `Stats`, `callbacks` conta atendimentos do agendador, incluindo os dedicados apenas ao movimento. Um mod que precisa medir decisões deve contá-las no próprio programa. Quando o orçamento adia uma rota em `MOVING`, o mob mantém por até `Movement.STEER_TICKS` ticks o último alvo de waypoint já validado, em vez de parar. Esse rumo não lê o terreno nem muda o plano; chegada, obstáculos e novos waypoints continuam sendo verificados no próximo atendimento.
 
 `Agent.wake()` solicita uma decisão para, no máximo, o próximo tick elegível. Uma chamada de dentro do programa também funciona. O orçamento pode adiar o atendimento. Pedidos repetidos preservam a posição de um agente já vencido na fila.
 

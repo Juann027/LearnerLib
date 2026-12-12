@@ -67,7 +67,7 @@ public final class RouteSearch {
     // Open set: a binary heap of node indices ordered like the original PriorityQueue comparator.
     private int[] heap = new int[64];
     private int open;
-    private final Long2IntOpenHashMap best = new Long2IntOpenHashMap();
+    private final Long2IntOpenHashMap best = new Long2IntOpenHashMap(64);
     private List<BlockPos> path = List.of();
     private Status status = Status.SEARCHING;
     /** Frontier entries removed so far; read by the movement diagnostics counters. */

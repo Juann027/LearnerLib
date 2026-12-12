@@ -28,6 +28,9 @@ public final class Movement {
 
     public enum State { IDLE, PLANNING, MOVING, ARRIVED, BLOCKED }
 
+    /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
+    public static final int STEER_TICKS = 4;
+
     /**
      * Cumulative navigation counters of every {@link Driver} on the server thread, for diagnostics and
      * benchmarks. Values only grow; subtract two snapshots to measure an interval.
@@ -39,15 +42,16 @@ public final class Movement {
      * @param sampleHits samples answered from the per-search cache
      * @param found searches that produced a route
      * @param failed searches that ended unreachable or at the node limit
+     * @param steered ticks in which a deferred driver kept its validated heading
      */
     public record Counters(long searches, long slices, long polled, long samples, long sampleHits, long found,
-                           long failed) {}
+                           long failed, long steered) {}
 
-    private static long searches, slices, polled, sampleCalls, sampleHits, found, failed;
+    private static long searches, slices, polled, sampleCalls, sampleHits, found, failed, steered;
 
     /** Reads the counters. Call from the server thread that runs the drivers. */
     public static Counters counters() {
-        return new Counters(searches, slices, polled, sampleCalls, sampleHits, found, failed);
+        return new Counters(searches, slices, polled, sampleCalls, sampleHits, found, failed, steered);
     }
 
     /** Revalidates each waypoint before use. Specialized mobs should supply their own MoveControl. */
@@ -72,6 +76,9 @@ public final class Movement {
         private int waypointTimeout = 12;
         private long nextPlan;
         private long nextLookahead;
+        // Last waypoint target validated by follow() and the tick it was validated, for steer().
+        private Vec3 steerTarget;
+        private long steeredAt;
         private double speed;
         private State state = State.IDLE;
 
@@ -283,6 +290,27 @@ public final class Movement {
                 return;
             }
             mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, speed);
+            steerTarget = target;
+            steeredAt = level.getGameTime();
+        }
+
+        /**
+         * Keeps a moving mob heading for the waypoint that the last {@link #advance} validated, for ticks
+         * in which the scheduler's budget deferred this driver. Vanilla move controls stop after one tick
+         * without a new target, so a deferred mob would otherwise halt and restart. Reads no terrain and
+         * changes no plan: waypoints, arrival and obstacles are still checked only in {@code advance},
+         * and a target older than {@link #STEER_TICKS} ticks is not reused.
+         *
+         * @return whether the mob was steered
+         */
+        public boolean steer(long gameTime) {
+            if (state != State.MOVING || steerTarget == null || gameTime == steeredAt
+                    || gameTime - steeredAt > STEER_TICKS) {
+                return false;
+            }
+            mob.getMoveControl().setWantedPosition(steerTarget.x, steerTarget.y, steerTarget.z, speed);
+            steered++;
+            return true;
         }
 
         /** Check the swept horizontal footprint, including the floor under every crossed column. */
@@ -352,10 +380,12 @@ public final class Movement {
             path = List.of();
             plannedGoal = null;
             search = null;
+            steerTarget = null;
             clearSamples();
         }
 
         private void halt() {
+            steerTarget = null;
             mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0);
         }
 

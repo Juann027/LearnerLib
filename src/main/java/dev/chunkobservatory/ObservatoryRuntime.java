@@ -256,11 +256,18 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                 detach(agent.mob);
             }
         }
-        nanos = System.nanoTime() - start;
+        boolean wasBacklogged = backlogged;
         backlogged = !due.isEmpty() && due.first().due <= tick;
         if (backlogged) {
             deferred++;
         }
+        if (backlogged || wasBacklogged) {
+            // Deferred and every-other-tick routes keep their validated heading instead of stopping.
+            for (var agent : agents.values()) {
+                agent.movement.steer(agent.level.getGameTime());
+            }
+        }
+        nanos = System.nanoTime() - start;
     }
 
     private void schedule(Managed agent, long time) {
