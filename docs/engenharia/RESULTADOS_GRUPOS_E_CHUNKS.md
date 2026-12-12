@@ -87,6 +87,65 @@ alocação não mudam além do ruído.
 **Decisão:** mantida. O ganho é pequeno (3 a 7% do tempo de IA quando mensurável) e em parte das
 células fica dentro do ruído; não há piora consistente em nenhuma.
 
+### 3.1 Correções antes da integração (revisão do Juan, 12/12 à tarde)
+
+- A tabela agora separa as entradas por dimensão (chave = posição do chunk + mundo), confere a cada
+  acerto se o chunk ainda está carregado por completo (`FullChunkStatus.FULL`) e é esvaziada no fim
+  de todo tick do servidor (`ServerTickEvent.Post`, prioridade mínima), na descarga de chunk, na
+  descarga de mundo, no desligamento e em `ObservatoryRuntime.close()`. Fora da thread do servidor
+  a tabela não é usada nem pode ser limpa.
+- `Driver.moveTo` com um destino novo descarta o rumo guardado para o steering adiado.
+- API pública: só acréscimos em relação a `89199db` (`Counters`, `counters()`, `STEER_TICKS`,
+  `steeredTicks()`, `Driver.steer(long)`, `releaseChunks()`, `chunkLookups()`).
+
+### 3.2 Verificações num servidor dedicado
+
+Suíte `benchmarks/src/steering`, passo "Chunk table and deferred steering checks" do CI. Resultado
+**medido** no CI `48997149628` (commit `cd39506`): 12 de 12 verificações passaram.
+
+| Verificação | Resultado |
+|---|---|
+| Fora da thread do servidor | tabela ignorada, nada contado, limpeza externa ignorada |
+| Driver usado fora do runtime | tabela vazia no tick seguinte |
+| Duas dimensões no mesmo tick | sem entradas compartilhadas; a rota do Nether continua bloqueada pela própria parede |
+| Chunk que deixa de estar carregado dentro do tick | entrada descartada, driver novo recebe `UNLOADED` |
+| Steering adiado: obstáculo, buraco, troca de destino, descida, corpo largo 1,8 x 2,6 | chega ou para igual ao controle sem adiamento; ninguém cai no buraco; ultrapassagem na troca de destino 0,29 contra 0,21 bloco |
+
+### 3.3 Comparação final antes do merge
+
+Compare `48997149685` (base = ramo do PR 2 com este harness), versão final:
+
+| Cenário | Tempo de IA | Objetivos |
+|---|---|---|
+| wander 100 | -6,1% (-9..-4) | -4,2% (-6..-2) |
+| wander 250 | -12,6% (-14..-1) | ruído |
+| wander 500 | -8,7% (-22..-7) | ruído |
+| wander 1000 | -7,2% (-11..-2) | -0,6% (-2..+0) |
+| converge 100 a 1000 | ruído | -0,8% em 1000 (-1..-0), demais ruído |
+
+As quedas de objetivos de -4% (wander 100) e -0,8% (converge 1000) são pequenas e ficam dentro da
+variação entre execuções vista antes; estão listadas em vez de chamadas de ruído.
+
+### 3.4 Custo do steering adiado com muitos agentes
+
+Workflow `Scale` `48997738178` (2 repetições, só fase LearnerLib e base sem IA). **Medido**:
+
+| Agentes | Modo | Tick (ms) | Tempo de IA (ms) | `steerAll` (ms/tick) | Visitados por passada | Steerados por tick |
+|---|---|---|---|---|---|---|
+| 1000 | wander | 12,6 | 1,47 | 0,15 | 1000 | 607 |
+| 2000 | wander | 23,3 | 1,74 | 0,28 | 2000 | 832 |
+| 4000 | wander | 43,1 | 2,02 | 0,48 | 4000 | 841 |
+| 1000 | converge | 11,4 | 1,29 | 0,13 | 1000 | 552 |
+| 2000 | converge | 22,1 | 1,69 | 0,31 | 2000 | 804 |
+| 4000 | converge | 42,5 | 2,10 | 0,56 | 4000 | 858 |
+
+`steerAll` cresce de forma linear (cerca de 0,12 a 0,15 µs por agente visitado) e com 4000 agentes
+chega a um quarto do tempo de IA, mas 79% das visitas não fazem nada. A otimização está no ramo
+seguinte (`phase/2.2.0-terrain-performance`). O tick fica acima de 40 ms com 4000 porcos andando,
+quase todo na física vanilla dos porcos (`entity_ms` 38 ms contra 22 ms com os mesmos porcos
+parados). 5000 agentes não cabem: o runtime aceita no máximo 4096 (`MAX_AGENTS`); mudar esse limite
+é decisão do Juan.
+
 ## 4. Proposta para buscas em grupo (não implementada)
 
 Reaproveitar o "tronco" da rota de um colega de squad: do nó dela mais perto da minha origem até o
@@ -99,4 +158,5 @@ implementar.
 ## 5. Próximos alvos
 
 1. `TerrainModel.bodyClear` e `support`, agora o maior tempo próprio do LearnerLib.
-2. Medir quantos contatos com parede são de porcos que já chegaram ao destino.
+2. `steerAll` visitando só quem tem rumo válido.
+3. Medir quantos contatos com parede são de porcos que já chegaram ao destino.
