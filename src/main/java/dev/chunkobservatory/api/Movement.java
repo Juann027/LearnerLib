@@ -65,6 +65,12 @@ public final class Movement {
                            long failed) {}
 
     private static long totalSearches, totalSlices, totalPolled, totalFound, totalFailed, totalSteered;
+    /**
+     * Why active routes were dropped, for benchmarks (read reflectively; not API): a waypoint that
+     * timed out, a route that revalidation found blocked, local repairs started, and the cardinal
+     * retry after a search hit its node limit.
+     */
+    private static long totalTimeouts, totalInvalidated, totalRepairs, totalCardinalRetries;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -316,6 +322,7 @@ public final class Movement {
             if (result == RouteSearch.Status.LIMIT && tail == null && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
                 expansions += search.expanded();
                 cardinalRetry = true;
+                totalCardinalRetries++;
                 model.clear();
                 search = beginSearch(origin, plannedGoal, SEARCH_LIMIT);
                 return state;
@@ -601,6 +608,7 @@ public final class Movement {
                 }
             }
             if (!clear) {
+                totalInvalidated++;
                 if (!doorRefused && repair(level)) {
                     return;
                 }
@@ -612,6 +620,7 @@ public final class Movement {
                 return;
             }
             if (++age > waypointTimeout) {
+                totalTimeouts++;
                 failure = Failure.STUCK;
                 resetPlan();
                 replans++;
@@ -692,6 +701,7 @@ public final class Movement {
             var keepGoal = plannedGoal;
             resetPlan();
             repairs++;
+            totalRepairs++;
             plannedGoal = keepGoal;
             model.caching(true);
             model.clear();
