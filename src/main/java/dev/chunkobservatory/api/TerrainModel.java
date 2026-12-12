@@ -65,6 +65,9 @@ final class TerrainModel {
     private final int[] memoValues = new int[MEMO];
     private int memoSize = -1;
     private int lastCost;
+    /** The last two node-cache answers; {@link Long#MIN_VALUE} is no packed block position in range. */
+    private long recentKey = Long.MIN_VALUE, olderKey = Long.MIN_VALUE;
+    private int recentValue, olderValue;
     long queries;
 
     TerrainModel(Volume volume, RouteSearch.Mode mode, NavigationProfile profile, Mob mob) {
@@ -85,6 +88,7 @@ final class TerrainModel {
     void caching(boolean enabled) {
         caching = enabled;
         memoSize = -1;
+        forgetRecent();
     }
 
     /** Disables the node cache and starts an empty memo that lives until the next call to this or {@link #caching}. */
@@ -100,11 +104,23 @@ final class TerrainModel {
 
     private int lookup(long key, int x, int y, int z) {
         if (caching) {
+            // A route search asks for the same two nodes back to back (the candidate's cost, then
+            // the edge's floors at both ends), so the last two answers are kept in front of the map.
+            if (key == recentKey) {
+                return recentValue;
+            }
+            if (key == olderKey) {
+                return olderValue;
+            }
             int known = nodes.get(key);
             if (known == UNKNOWN) {
                 known = evaluate(x, y, z);
                 nodes.put(key, known);
             }
+            olderKey = recentKey;
+            olderValue = recentValue;
+            recentKey = key;
+            recentValue = known;
             return known;
         }
         if (memoSize < 0) {
@@ -125,6 +141,12 @@ final class TerrainModel {
 
     void clear() {
         nodes.clear();
+        forgetRecent();
+    }
+
+    private void forgetRecent() {
+        recentKey = Long.MIN_VALUE;
+        olderKey = Long.MIN_VALUE;
     }
 
     int cachedNodes() {

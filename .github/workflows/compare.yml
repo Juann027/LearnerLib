@@ -4,7 +4,7 @@ name: Compare
 
 on:
   push:
-    branches: ['phase/navigation-performance', 'phase/2.2.0-integration', 'phase/2.2.0-navigation-performance', 'phase/2.2.0-group-routes']
+    branches: ['phase/navigation-performance', 'phase/2.2.0-integration', 'phase/2.2.0-navigation-performance', 'phase/2.2.0-group-routes', 'phase/2.2.0-terrain-performance']
     paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
           path: cand
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.base || (github.ref_name == 'phase/2.2.0-navigation-performance' && 'phase/2.2.0-integration') || (github.ref_name == 'phase/2.2.0-group-routes' && 'phase/2.2.0-navigation-performance') || 'phase/benchmark-infrastructure' }}
+          ref: ${{ github.event.inputs.base || (github.ref_name == 'phase/2.2.0-navigation-performance' && 'phase/2.2.0-integration') || (github.ref_name == 'phase/2.2.0-group-routes' && 'phase/2.2.0-navigation-performance') || (github.ref_name == 'phase/2.2.0-terrain-performance' && 'phase/2.2.0-group-routes') || 'phase/benchmark-infrastructure' }}
           path: base
       - uses: actions/setup-java@v4
         with:
