@@ -61,7 +61,10 @@ jobs:
         run: |
           for i in $(seq 1 "$REPETITIONS"); do
             n=0
-            for limits in $LIMIT_SETS; do
+            # Odd repetitions run the sets in order, even ones in reverse (ABBA), so drift on the
+            # runner does not always favour the same set.
+            sets="$LIMIT_SETS"; [ $((i % 2)) -eq 0 ] && sets=$(echo "$LIMIT_SETS" | tr ' ' '\n' | tac | tr '\n' ' ')
+            for limits in $sets; do
               n=$((n + 1))
               value=""; [ "$limits" = default ] || value="$limits"
               OBS_WORK_LIMITS="$value" OBS_BENCH_RUN="r$i" ci/run-server.sh 2400 "build/ci/scale-r$i-l$n.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
