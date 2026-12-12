@@ -10,6 +10,7 @@ comando, commit e ambiente), o que foi **estimado** e o que é **teórico**.
 | [ARQUITETURA.md](ARQUITETURA.md) | Mapa do agendador, cognição, movimento, busca de rotas, visão e memória |
 | [METODOLOGIA.md](METODOLOGIA.md) | Infraestrutura de benchmark, métricas, estatística e comparação pareada |
 | [LINHA_DE_BASE_2_1_7.md](LINHA_DE_BASE_2_1_7.md) | Números verificados da 2.1.7 no CI |
+| [RESULTADOS_NAVEGACAO.md](RESULTADOS_NAVEGACAO.md) | Otimizações medidas, decisões e perfil atual |
 
 Os resultados brutos de cada execução ficam nos logs e artefatos do workflow `CI` e do workflow
 `Compare` no GitHub Actions. As tabelas destes documentos citam o run de origem.
