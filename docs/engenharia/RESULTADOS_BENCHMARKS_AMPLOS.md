@@ -52,6 +52,8 @@ Correção, em duas partes:
 
 Resultado: nenhum afogado em wander e converge com 100, 500 e 1.000 porcos (Scales 49032674415 e 49037507198). Objetivos bloqueados na água: 34% → 0% (100) e 15% → 0–1% (500 e 1.000).
 
+Sem água a correção não custa nada medível: contra a build anterior a ela, 500 e 2.000 agentes ficaram com MSPT, IA, objetivos e contatos com parede dentro do ruído (Compare 49039290864, 3 rodadas; converge 2.000 MSPT +1,7%, faixa +1..+7).
+
 Isso muda o comportamento padrão só na água funda, onde antes o agente morria. Consumidores que mantêm o `FloatGoal` também continuam funcionando (os dois só pedem pulo).
 
 ## Matriz final da etapa contra o PR 5 (pareado)
