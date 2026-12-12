@@ -25,8 +25,8 @@ Leitura:
   falhas e reaproveita resultados. Mesmo assim o tempo de IA fica parecido: cada passo de movimento
   custa mais com o terreno avaliado por geometria de colisão, como o handoff já registrava.
 - A 2.2.0 cumpre 6 a 26% mais objetivos, sem nenhuma rota bloqueada.
-- Regressão a acompanhar: em `converge` com 1000 agentes o tick médio sobe 11,6% de forma
-  consistente nas 4 rodadas. Nos outros cenários a variação de MSPT fica dentro do ruído.
+- Em `converge` com 1000 agentes o tick médio subiu 11,6% nas 4 rodadas dessa comparação. Uma
+  segunda comparação não confirmou a alta (seção 1.1).
 - No perfil JFR com 1000 agentes (CI `48930805407`), o LearnerLib aparece em 11 a 12% das amostras
   da thread do servidor, contra cerca de 7% na 2.1.7 otimizada.
 
@@ -34,6 +34,33 @@ Comparação com o `PathNavigation` do vanilla nos mesmos objetivos (CI `4893080
 com 1000 agentes em wander, a 2.2.0 chega 1129 vezes e o vanilla 4239 (420 falhas). Como o teto
 de 256 atendimentos por tick faz agentes adiados pararem, a 2.2.0 sem as otimizações da seção 2
 cumpre bem menos objetivos que o vanilla sob essa carga.
+
+### 1.1 Investigação do tick em `converge` 1000
+
+O harness passou a medir também o tempo dentro do tick dos próprios porcos (física, colisões e
+lógica do vanilla), a distância andada e quantos ticks de porco terminam encostados numa parede
+(`entity_ms`, `walked`, `wall_ticks`). Nova comparação pareada da mesma 2.2.0 contra a 2.1.7
+(Compare `48932690039`, base `20e20f2`, candidato `3f11835`, sem mudança de comportamento):
+
+| Cenário | MSPT | Tempo de IA | Tick dos porcos | Distância andada | Ticks contra parede |
+|---|---|---|---|---|---|
+| wander 500 | +1,8% (+0..+5) | -4,4% | 4,08 → 4,25 ms (+4,0%) | +20,7% | +58,7% |
+| wander 1000 | +0,5% (-3..+7) | -4,2% | 7,87 → 8,05 ms (+1,6%) | +20,3% | +75,7% |
+| converge 250 | +10,2% (-9..+21) | +4,6% (ruído) | +8,1% (-4..+18) | +4,7% | +22,8% |
+| converge 500 | +0,3% (ruído) | -0,9% | +1,2% (ruído) | +10,5% | +30,4% |
+| converge 1000 | +1,7% (-9..+12) | -3,5% | 9,45 → 9,48 ms (+2,7%, ruído) | +18,2% | +52,9% |
+
+Leitura:
+
+- O tick dos porcos é 80 a 85% do tick do servidor com 500 e 1000 agentes. O tempo próprio do
+  LearnerLib fica em torno de 1 ms e não muda entre as versões.
+- A alta de 11,6% em `converge` 1000 não se repetiu: na segunda comparação a variação foi de +1,7%
+  com intervalo de -9 a +12%. Não há evidência de regressão de custo no código da 2.2.0; o resultado
+  fica registrado como **não confirmado**, e as duas comparações continuam valendo como estão.
+- Os porcos da 2.2.0 andam 5 a 21% mais e passam 23 a 76% mais ticks encostados em paredes. Por
+  bloco andado, o contato com paredes sobe cerca de 43% em wander 1000 (razão derivada: 4818/10 530
+  contra 8322/12 670). Isso ainda não pesa no tick, mas indica que as rotas da 2.2.0 passam mais
+  rente aos obstáculos. É o próximo alvo de qualidade.
 
 ## 2. Otimizações portadas para a 2.2.0 (`phase/2.2.0-navigation-performance`)
 
@@ -84,9 +111,8 @@ muito mais objetivos cumpridos) está declarada acima e no PR.
 
 ## 3. Próximos alvos
 
-1. A regressão de MSPT da 2.2.0 em `converge` 1000 (+11,6%): perfilar o custo por passo de
-   movimento da avaliação de terreno por colisão, como o handoff sugere (cache de validade de
-   segmentos por estado dos blocos).
+1. Contato com paredes: descobrir por que as rotas da 2.2.0 passam mais rente aos obstáculos e
+   medir se uma folga maior nos cantos reduz os contatos sem perder chegadas.
 2. Repetir a comparação com o vanilla (`pathnav`) sobre a 2.2.0 otimizada.
 3. Buscas repetidas em grupos (`converge`): a 2.2.0 já tem `RouteShare` para squads; o harness ainda
    não usa squads.
