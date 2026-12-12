@@ -1,0 +1,10 @@
+// Chunk table and deferred steering checks (dedicated server, disposable flat world):
+// ./gradlew -I benchmarks/steering.gradle runServer   -> prints OBS_STEER lines and OBS_STEER PASS
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/steering/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/api/SteeringSuite*'
+        }
+    }
+}

@@ -75,6 +75,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Examples arena on a dedicated server
         run: ci/run-server.sh 900 build/ci/examples.log "OBS_EXAMPLES PASS" -I examples/run.gradle
+      - name: Chunk table and deferred steering checks
+        if: always()
+        run: ci/run-server.sh 900 build/ci/steering.log "OBS_STEER PASS" -I benchmarks/steering.gradle
       - uses: actions/upload-artifact@v4
         if: always()
         with:
