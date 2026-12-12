@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.BlockGetter;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Movement helpers for opt-in agents. Call from the owning server thread. */
@@ -75,6 +77,8 @@ public final class Movement {
     private static long timeoutsInReach, timeoutsNear, timeoutsFar, timeoutsAtTurn;
     /** Timeouts with another entity's box over the waypoint, and with the mob touching a wall. */
     private static long timeoutsEntityAtWaypoint, timeoutsWallContact;
+    /** Stalls at a waypoint held by another body: waypoint skipped for the next one, or kept while waiting. */
+    private static long heldSkips, heldWaits;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -637,7 +641,22 @@ public final class Movement {
                 closest = distance;
                 progressAge = age;
             }
-            if (++age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
+            if (++age > waypointTimeout && age - progressAge > STALL_TICKS && age <= waypointTimeout * 3
+                    && occupied(level, target)) {
+                // Another body stands on the waypoint. The route is still valid and a new search, which
+                // does not see entities, would return the same one: pass the waypoint when the body fits
+                // straight to the next one, otherwise keep pushing toward it and look again later.
+                if (mode == RouteSearch.Mode.GROUND && index + 1 < path.size() && walkableSegment(path.get(index + 1))) {
+                    heldSkips++;
+                    index++;
+                    age = 0;
+                    target = waypoint(path.get(index));
+                } else {
+                    heldWaits++;
+                    progressAge = age;
+                }
+            }
+            if (age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
                 totalTimeouts++;
                 if (closest * closest < 0.40) {
                     timeoutsInReach++;
@@ -648,11 +667,7 @@ public final class Movement {
                     timeoutsFar++;
                 }
                 if (mob.horizontalCollision) timeoutsWallContact++;
-                double half = mob.getBbWidth() / 2;
-                if (!level.getEntities(mob, new net.minecraft.world.phys.AABB(target.x - half, target.y, target.z - half,
-                        target.x + half, target.y + mob.getBbHeight(), target.z + half), other -> other.isPushable()).isEmpty()) {
-                    timeoutsEntityAtWaypoint++;
-                }
+                if (occupied(level, target)) timeoutsEntityAtWaypoint++;
                 failure = Failure.STUCK;
                 resetPlan();
                 replans++;
@@ -795,6 +810,13 @@ public final class Movement {
                 return false;
             }
             return !walkableSegment(after);
+        }
+
+        /** Whether another pushable body's box covers where this mob would stand at the target. */
+        private boolean occupied(ServerLevel level, Vec3 target) {
+            double half = mob.getBbWidth() / 2;
+            return !level.getEntities(mob, new AABB(target.x - half, target.y, target.z - half,
+                    target.x + half, target.y + mob.getBbHeight(), target.z + half), Entity::isPushable).isEmpty();
         }
 
         private boolean walkableSegment(BlockPos end) {
