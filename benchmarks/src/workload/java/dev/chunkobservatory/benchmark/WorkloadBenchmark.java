@@ -86,6 +86,16 @@ public final class WorkloadBenchmark {
     private static long[] steerStart = new long[4];
     private static long[] terrainStart = new long[4];
     private static double[] lastX = new double[0], lastZ = new double[0];
+    /**
+     * Wall contacts split by what the pig was doing (since 2.2.0 crowding work): walking a route
+     * this tick, holding a route without a heading this tick (waiting to be served), planning,
+     * done (arrived or idle), or reported blocked. With vanilla navigation, "walking" is a path in
+     * progress and "done" is no path. Plus pig-ticks overlapping another pig (sampled every 8th
+     * tick) and pigs that held a route without covering ground for 40 ticks in a row.
+     */
+    private static long wallDriven, wallWaiting, wallPlanning, wallDone, wallBlocked, crowdSamples, crowded;
+    private static int[] stillTicks = new int[0];
+    private static boolean[] stuck = new boolean[0];
     /** Decisions (program callbacks) per agent, and the issue tick of each agent's current goal. */
     private static long[] decisionsOf = new long[0], decisionsAtStart = new long[0], issuedAt = new long[0];
     /** Ticks from issuing a goal to the first decision that sees the arrival, per measured arrival. */
@@ -150,7 +160,7 @@ public final class WorkloadBenchmark {
                 + "goals,arrivals,blocked,searches,slices,polled,samples,sample_hits,found,failed,"
                 + "entity_ms,walked,wall_ticks,wall_moving,chunk_lookups,chunk_hits,steer_ms,steer_passes,steer_visited,steered,plan_lookups,plan_evals,reval_lookups,reval_evals,"
                 + "decisions,movement_steps,late_serves,max_late,deferred_ticks,dec_min,dec_p10,dec_p50,starved,"
-                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,limits,run");
+                + "arrive_p50,arrive_p95,waiting_mean,waiting_max,oldest_wait,retained_mb,serve_limit_mean,wall_walking,wall_waiting,wall_planning,wall_done,wall_blocked,crowded_pct,stuck,limits,run");
         System.out.printf(Locale.ROOT, "OBS_ENV java=%s cpus=%d max_heap_mb=%d warmup=%d samples=%d mode=%s arena=%d run=%s%n",
                 System.getProperty("java.version"), Runtime.getRuntime().availableProcessors(),
                 Runtime.getRuntime().maxMemory() >> 20, WARMUP, SAMPLES, MODE, half * 2, RUN);
@@ -357,14 +367,25 @@ public final class WorkloadBenchmark {
         System.gc();
         var runtime = Runtime.getRuntime();
         long retained = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%s",
+        return String.format(Locale.ROOT, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%d,%d,%.2f,%d,%s",
                 metrics.decisions() - metricsStart[0], metrics.movementSteps() - metricsStart[1],
                 metrics.lateServes() - metricsStart[2], metrics.maxLateness(), api.stats().deferredTicks() - metricsStart[3],
                 active ? perAgent[0] : 0, active ? perAgent[perAgent.length / 10] : 0, active ? perAgent[perAgent.length / 2] : 0,
                 active ? starved : 0, latency.length == 0 ? 0 : latency[latency.length / 2],
                 latency.length == 0 ? 0 : latency[Math.min(latency.length - 1, (int) (latency.length * 0.95))],
                 waitingSum / (double) SAMPLES, waitingMax, oldestWaitMax, retained, serveLimitSum / (double) SAMPLES,
+                wallDriven, wallWaiting, wallPlanning, wallDone, wallBlocked,
+                crowdSamples == 0 ? 0 : 100.0 * crowded / crowdSamples,
+                countStuck(),
                 LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
+    }
+
+    private static int countStuck() {
+        int count = 0;
+        for (boolean value : stuck) {
+            if (value) count++;
+        }
+        return count;
     }
 
     /** Reads the runtime's capacity snapshot after a measured tick, on builds that report one. */
@@ -513,6 +534,9 @@ public final class WorkloadBenchmark {
             arrivalLatency.clear();
             measuring = true;
             waitingSum = waitingMax = oldestWaitMax = serveLimitSum = 0;
+            wallDriven = wallWaiting = wallPlanning = wallDone = wallBlocked = crowdSamples = crowded = 0;
+            stillTicks = new int[mobs.size()];
+            stuck = new boolean[mobs.size()];
             var metrics = api.metrics();
             metricsStart = new long[]{metrics.decisions(), metrics.movementSteps(), metrics.lateServes(), api.stats().deferredTicks()};
             if (lastX.length != mobs.size()) {
@@ -530,7 +554,43 @@ public final class WorkloadBenchmark {
             }
             lastX[i] = pig.getX();
             lastZ[i] = pig.getZ();
+            // 0 walking, 1 waiting for a heading, 2 planning, 3 done, 4 blocked
+            int activity;
+            var agent = PHASES[phase].equals("learnerlib") ? api.agent(pig) : null;
+            if (agent != null) {
+                var state = agent.movement().state();
+                activity = switch (state) {
+                    case MOVING -> pig.zza != 0 ? 0 : 1;
+                    case PLANNING -> 2;
+                    case BLOCKED -> 4;
+                    default -> 3;
+                };
+            } else {
+                activity = pig.getNavigation().isInProgress() ? (pig.zza != 0 ? 0 : 1) : 3;
+            }
+            if (activity <= 1 && index > 0) {
+                stillTicks[i] = moved < 0.02 ? stillTicks[i] + 1 : 0;
+                if (stillTicks[i] >= 40) {
+                    stuck[i] = true;
+                }
+            } else {
+                stillTicks[i] = 0;
+            }
+            if (index % 8 == 0) {
+                crowdSamples++;
+                var box = pig.getBoundingBox().deflate(0.05);
+                if (!level.getEntitiesOfClass(Pig.class, box, other -> other != pig).isEmpty()) {
+                    crowded++;
+                }
+            }
             if (pig.horizontalCollision) {
+                switch (activity) {
+                    case 0 -> wallDriven++;
+                    case 1 -> wallWaiting++;
+                    case 2 -> wallPlanning++;
+                    case 3 -> wallDone++;
+                    default -> wallBlocked++;
+                }
                 wallTicks++;
                 // A pig that still covered ground this tick slid along the wall while walking;
                 // otherwise it stood or pushed against it.
