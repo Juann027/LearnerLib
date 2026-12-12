@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.Objects;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -59,8 +58,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     // Stable insertion order coalesces repeated requests and bounds the queue by attached agents.
     private final LinkedHashSet<Managed> wakes = new LinkedHashSet<>();
     private boolean serveWake = true;
-    private final TreeSet<Managed> due = new TreeSet<>(
-            java.util.Comparator.comparingLong((Managed agent) -> agent.due).thenComparingLong(agent -> agent.order));
+    // Ordered by due tick, then by scheduling order (FIFO within a tick).
+    private final DueQueue due = new DueQueue();
     private final Map<ServerLevel, SignalRing> signals = new IdentityHashMap<>();
     private final Map<Group, Evidence.Observation> groups = new HashMap<>();
     private final Map<Group, Squad> squads = new HashMap<>();
@@ -466,6 +465,121 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
     }
 
+    /**
+     * Indexed binary min-heap of agents by (due, order). It serves agents in exactly the order the
+     * previous {@code TreeSet} with the same comparator did, since order values are unique, without
+     * allocating a tree node per scheduling or comparing through lambdas.
+     */
+    private final class DueQueue {
+        private Managed[] heap = new Managed[64];
+        private int size;
+
+        boolean isEmpty() {
+            return size == 0;
+        }
+
+        Managed first() {
+            if (size == 0) {
+                throw new java.util.NoSuchElementException();
+            }
+            return heap[0];
+        }
+
+        Managed pollFirst() {
+            if (size == 0) {
+                return null;
+            }
+            var first = heap[0];
+            removeAt(0);
+            return first;
+        }
+
+        void add(Managed agent) {
+            if (agent.queued >= 0) {
+                throw new IllegalStateException("Agent already queued");
+            }
+            if (size == heap.length) {
+                heap = Arrays.copyOf(heap, size * 2);
+            }
+            heap[size] = agent;
+            agent.queued = size;
+            up(size++);
+        }
+
+        boolean remove(Managed agent) {
+            int index = agent.queued;
+            if (index < 0 || index >= size || heap[index] != agent) {
+                return false;
+            }
+            removeAt(index);
+            return true;
+        }
+
+        private void removeAt(int index) {
+            var removed = heap[index];
+            removed.queued = -1;
+            var last = heap[--size];
+            heap[size] = null;
+            if (index < size) {
+                heap[index] = last;
+                last.queued = index;
+                down(index);
+                if (heap[index] == last) {
+                    up(index);
+                }
+            }
+        }
+
+        private static boolean before(Managed a, Managed b) {
+            return a.due < b.due || (a.due == b.due && a.order < b.order);
+        }
+
+        private void up(int index) {
+            var agent = heap[index];
+            while (index > 0) {
+                int parent = (index - 1) >>> 1;
+                var above = heap[parent];
+                if (!before(agent, above)) {
+                    break;
+                }
+                heap[index] = above;
+                above.queued = index;
+                index = parent;
+            }
+            heap[index] = agent;
+            agent.queued = index;
+        }
+
+        private void down(int index) {
+            var agent = heap[index];
+            int half = size >>> 1;
+            while (index < half) {
+                int child = 2 * index + 1;
+                int right = child + 1;
+                if (right < size && before(heap[right], heap[child])) {
+                    child = right;
+                }
+                var below = heap[child];
+                if (!before(below, agent)) {
+                    break;
+                }
+                heap[index] = below;
+                below.queued = index;
+                index = child;
+            }
+            heap[index] = agent;
+            agent.queued = index;
+        }
+
+        void clear() {
+            for (int i = 0; i < size; i++) {
+                heap[i].queued = -1;
+                heap[i] = null;
+            }
+            size = 0;
+        }
+    }
+
     private void schedule(Managed agent, long time) {
         due.remove(agent);
         agent.due = time;
@@ -515,6 +629,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         long cursor;
         long due;
         long order;
+        /** Position in {@link #due}, or -1 when not queued. */
+        int queued = -1;
         long localTick;
         long nextDecision;
         long wakeTick;
