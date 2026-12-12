@@ -31,7 +31,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * {@code none} (pigs without goals, the entity baseline), {@code learnerlib} (the same pigs driven by
  * LearnerLib agents) and {@code vanilla} (fresh pigs with their vanilla goals, a reference with
  * different behaviour). OBS_WORK_MODE selects {@code wander} (each agent picks its own goal) or
- * {@code converge} (groups of 25 agents share one goal, the case for shared route work).
+ * {@code converge} (groups of 25 neighbouring agents move in formation to a shared target, the case
+ * for shared route work). Pigs occupy about 16 blocks of floor each at every population.
  */
 @EventBusSubscriber(modid = "chunkobservatory")
 public final class WorkloadBenchmark {
@@ -41,7 +42,6 @@ public final class WorkloadBenchmark {
     private static final String RUN = System.getenv().getOrDefault("OBS_BENCH_RUN", "local");
     private static final String MODE = System.getenv().getOrDefault("OBS_WORK_MODE", "wander");
     private static final String[] PHASES = System.getenv().getOrDefault("OBS_WORK_PHASES", "none,learnerlib,vanilla").split(",");
-    private static final int GROUP = 25;
     private static final int GOAL_RADIUS = 12;
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
     private static final Observatory.Settings SETTINGS = new Observatory.Settings(4, 8, 32, false, false, false);
@@ -57,6 +57,11 @@ public final class WorkloadBenchmark {
     private static BlockPos center;
     private static int floorY;
     private static int half;
+    /** Half side of the area that the current count occupies: about 16 blocks of floor per pig. */
+    private static int area;
+    private static long[] issued = new long[0];
+    private static boolean[] settled = new boolean[0];
+    private static int[] groupOf = new int[0];
     private static int position;
     private static int phase;
     private static int phaseTick;
@@ -131,12 +136,20 @@ public final class WorkloadBenchmark {
         mobs.clear();
         anchors.clear();
         int count = COUNTS[position];
+        area = Math.min(half, Math.max(8, (int) Math.ceil(Math.sqrt(count * 16.0) / 2)));
         int side = Math.max(1, (int) Math.ceil(Math.sqrt(count)));
-        double spacing = (half * 2 - 4) / (double) side;
+        double spacing = (area * 2 - 4) / (double) side;
+        int groupsPerRow = (side + 4) / 5;
+        issued = new long[count];
+        settled = new boolean[count];
+        groupOf = new int[count];
+        var sums = new java.util.HashMap<Integer, long[]>();
         var random = new SplittableRandom(97L * count + 13);
         for (int index = 0; index < count; index++) {
-            double x = center.getX() - half + 2 + (index % side + 0.5) * spacing;
-            double z = center.getZ() - half + 2 + (index / side + 0.5) * spacing;
+            double x = center.getX() - area + 2 + (index % side + 0.5) * spacing;
+            double z = center.getZ() - area + 2 + (index / side + 0.5) * spacing;
+            // Converge groups are 5 x 5 blocks of neighbouring pigs, so members start close together.
+            groupOf[index] = (index / side / 5) * groupsPerRow + (index % side) / 5;
             var pig = EntityType.PIG.create(level);
             if (!PHASES[phase].equals("vanilla")) {
                 pig.goalSelector.removeAllGoals(goal -> true);
@@ -155,7 +168,14 @@ public final class WorkloadBenchmark {
                 throw new IllegalStateException("Could not create workload entity");
             }
             mobs.add(pig);
-            anchors.add(pig.blockPosition());
+            var sum = sums.computeIfAbsent(groupOf[index], key -> new long[3]);
+            sum[0] += pig.getBlockX();
+            sum[1] += pig.getBlockZ();
+            sum[2]++;
+        }
+        for (int group = 0; sums.containsKey(group); group++) {
+            var sum = sums.get(group);
+            anchors.add(new BlockPos((int) (sum[0] / sum[2]), floorY, (int) (sum[1] / sum[2])));
         }
         if (PHASES[phase].equals("learnerlib")) {
             for (int index = 0; index < mobs.size(); index++) {
@@ -172,14 +192,26 @@ public final class WorkloadBenchmark {
         api.attach(pig, ID, SETTINGS, agent -> {
             var driver = agent.movement();
             var state = driver.state();
-            if (state == Movement.State.ARRIVED) {
-                arrivals++;
-            } else if (state == Movement.State.BLOCKED) {
-                blocked++;
+            boolean finished = state == Movement.State.IDLE || state == Movement.State.ARRIVED
+                    || state == Movement.State.BLOCKED;
+            // Each attempt's outcome counts once, however many decisions observe it.
+            if (!finished) {
+                settled[index] = false;
+            } else if (state != Movement.State.IDLE && !settled[index]) {
+                settled[index] = true;
+                if (state == Movement.State.ARRIVED) arrivals++;
+                else blocked++;
             }
-            if (state == Movement.State.IDLE || state == Movement.State.ARRIVED || state == Movement.State.BLOCKED) {
-                goals++;
-                driver.moveTo(goal(agent.mob(), index, random, agent.now()), RouteSearch.Mode.GROUND, 1.0);
+            if (finished) {
+                var target = goal(agent.mob(), index, random, agent.now());
+                // Wander picks a new goal after every outcome; converge waits for the group's next goal
+                // (the driver retries a blocked route by itself).
+                if (state == Movement.State.IDLE || MODE.equals("wander") || target.asLong() != issued[index]) {
+                    goals++;
+                    issued[index] = target.asLong();
+                    settled[index] = false;
+                    driver.moveTo(target, RouteSearch.Mode.GROUND, 1.0);
+                }
             }
             return Cognition.Status.RUNNING;
         });
@@ -187,20 +219,22 @@ public final class WorkloadBenchmark {
 
     private static BlockPos goal(net.minecraft.world.entity.Mob pig, int index, SplittableRandom random, long now) {
         if (MODE.equals("converge")) {
-            // Each group of 25 shares one goal that alternates between two points every 160 ticks.
-            int group = index / GROUP;
+            // A group's target moves every 160 ticks; members keep a 5 x 5 formation two blocks apart
+            // around it, so their routes overlap without all ending on one block.
+            int group = groupOf[index];
             var groupRandom = new SplittableRandom(group * 31L + (now / 160));
-            var anchor = anchors.get(Math.min(anchors.size() - 1, group * GROUP));
-            return clamp(anchor.offset(groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1), 0,
-                    groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1)));
+            var target = anchors.get(group).offset(groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1), 0,
+                    groupRandom.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1));
+            int slot = index % 25;
+            return clamp(target.offset((slot % 5 - 2) * 2, 0, (slot / 5 - 2) * 2));
         }
         return clamp(pig.blockPosition().offset(random.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1), 0,
                 random.nextInt(-GOAL_RADIUS, GOAL_RADIUS + 1)));
     }
 
     private static BlockPos clamp(BlockPos pos) {
-        int x = Math.clamp(pos.getX(), center.getX() - half + 1, center.getX() + half - 2);
-        int z = Math.clamp(pos.getZ(), center.getZ() - half + 1, center.getZ() + half - 2);
+        int x = Math.clamp(pos.getX(), center.getX() - area + 1, center.getX() + area - 2);
+        int z = Math.clamp(pos.getZ(), center.getZ() - area + 1, center.getZ() + area - 2);
         var goal = new BlockPos(x, floorY, z);
         // Goals inside an obstacle move to the nearest free cell along X.
         for (int i = 0; i < 6 && !level.getBlockState(goal).isAir(); i++) {
