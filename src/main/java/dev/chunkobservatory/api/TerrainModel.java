@@ -69,6 +69,9 @@ final class TerrainModel {
     private long recentKey = Long.MIN_VALUE, olderKey = Long.MIN_VALUE;
     private int recentValue, olderValue;
     long queries;
+    // Server-thread diagnostics read by the benchmark harness: node lookups while planning and while
+    // revalidating a route, and how many of each had to evaluate the terrain. Only grow.
+    static long planLookups, planEvaluations, revalidationLookups, revalidationEvaluations;
 
     TerrainModel(Volume volume, RouteSearch.Mode mode, NavigationProfile profile, Mob mob) {
         this.volume = volume;
@@ -104,6 +107,7 @@ final class TerrainModel {
 
     private int lookup(long key, int x, int y, int z) {
         if (caching) {
+            planLookups++;
             // A route search asks for the same two nodes back to back (the candidate's cost, then
             // the edge's floors at both ends), so the last two answers are kept in front of the map.
             if (key == recentKey) {
@@ -114,6 +118,7 @@ final class TerrainModel {
             }
             int known = nodes.get(key);
             if (known == UNKNOWN) {
+                planEvaluations++;
                 known = evaluate(x, y, z);
                 nodes.put(key, known);
             }
@@ -123,7 +128,9 @@ final class TerrainModel {
             recentValue = known;
             return known;
         }
+        revalidationLookups++;
         if (memoSize < 0) {
+            revalidationEvaluations++;
             return evaluate(x, y, z);
         }
         int filled = Math.min(memoSize, MEMO);
@@ -132,6 +139,7 @@ final class TerrainModel {
                 return memoValues[i];
             }
         }
+        revalidationEvaluations++;
         int result = evaluate(x, y, z);
         int slot = memoSize++ % MEMO;
         memoKeys[slot] = key;
