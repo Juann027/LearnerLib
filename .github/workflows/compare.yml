@@ -19,7 +19,7 @@ on:
         default: '4'
 
 concurrency:
-  group: compare-${{ github.ref }}
+  group: compare-${{ github.ref }}-${{ inputs.counts }}
   cancel-in-progress: true
 
 permissions:
