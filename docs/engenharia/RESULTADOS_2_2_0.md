@@ -59,8 +59,9 @@ Leitura:
   fica registrado como **não confirmado**, e as duas comparações continuam valendo como estão.
 - Os porcos da 2.2.0 andam 5 a 21% mais e passam 23 a 76% mais ticks encostados em paredes. Por
   bloco andado, o contato com paredes sobe cerca de 43% em wander 1000 (razão derivada: 4818/10 530
-  contra 8322/12 670). Isso ainda não pesa no tick, mas indica que as rotas da 2.2.0 passam mais
-  rente aos obstáculos. É o próximo alvo de qualidade.
+  contra 8322/12 670). Isso não pesa no tick. Com o rumo mantido da seção 2, o contato por bloco
+  volta a 0,46, o mesmo da 2.1.7, então o excesso parece vir dos porcos parados ou empurrados
+  enquanto esperam a vez, e não do traçado das rotas. Isso é uma hipótese, não foi medido à parte.
 
 ## 2. Otimizações portadas para a 2.2.0 (`phase/2.2.0-navigation-performance`)
 
@@ -118,8 +119,8 @@ muito mais objetivos cumpridos) está declarada acima e no PR.
 
 ## 3. Próximos alvos
 
-1. Contato com paredes: descobrir por que as rotas da 2.2.0 passam mais rente aos obstáculos e
-   medir se uma folga maior nos cantos reduz os contatos sem perder chegadas.
+1. Contato com paredes: separar no harness os contatos de porcos parados e em movimento, para
+   confirmar ou descartar a hipótese da seção 1.1.
 2. Repetir a comparação com o vanilla (`pathnav`) sobre a 2.2.0 otimizada.
 3. Buscas repetidas em grupos (`converge`): a 2.2.0 já tem `RouteShare` para squads; o harness ainda
    não usa squads.
