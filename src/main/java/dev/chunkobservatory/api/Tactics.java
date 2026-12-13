@@ -950,4 +950,61 @@ public final class Tactics {
         return new Cognition.Choice<>(agent -> agent.adaptation().adjust(key, score.applyAsDouble(agent), agent.now()),
                 recorded);
     }
+
+    /**
+     * A {@link Deliberation} option whose score and outcomes go through the agent's {@link Adaptation}
+     * under its name, like {@link #learned} (since 2.3.0-dev): repeated failures lower its score, and
+     * after {@link Deliberation.Settings#failures} failures in a row it is set aside for a cooldown.
+     */
+    public static Deliberation.Option<Observatory.Agent> learnedOption(String name, ToDoubleFunction<Observatory.Agent> score,
+                                                                       Cognition.Action<Observatory.Agent> action,
+                                                                       boolean urgent) {
+        var choice = learned(name, score, action);
+        return new Deliberation.Option<>(name, choice.score(), choice.action(), urgent);
+    }
+
+    /** A deliberation over the agent's game clock (since 2.3.0-dev). */
+    public static Deliberation<Observatory.Agent> deliberate(List<Deliberation.Option<Observatory.Agent>> options,
+                                                             Deliberation.Settings settings) {
+        return new Deliberation<>(options, settings, Observatory.Agent::now);
+    }
+
+    // ---------------------------------------------------------------- learning from harm
+
+    /**
+     * Wraps an objective so the agent learns where it gets hurt (since 2.3.0-dev). When its health
+     * fraction drops by at least {@code minLoss} between two of its decisions, the block it stands on is
+     * remembered as {@link SpatialMemory.Kind#DANGER} with source LEARNED, a certainty that grows with
+     * the loss, and {@code lifetime} ticks before it fades. With {@link #avoidRemembered} its routes then
+     * avoid that place, and {@link #investigate} and {@link #patrol} already skip remembered danger.
+     * Healing and damage taken while the wrapper is not running record nothing.
+     */
+    public static Cognition.Action<Observatory.Agent> wary(Cognition.Action<Observatory.Agent> objective, double minLoss,
+                                                          int lifetime) {
+        Objects.requireNonNull(objective);
+        if (!Double.isFinite(minLoss) || minLoss <= 0 || minLoss > 1 || lifetime < 1
+                || lifetime > SpatialMemory.MAX_LIFETIME) {
+            throw new IllegalArgumentException("Invalid wariness");
+        }
+        return new Cognition.Action<>() {
+            private double health = Double.NaN;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                double now = agent.healthFraction();
+                double loss = health - now;
+                if (loss >= minLoss) {
+                    agent.memory().remember(SpatialMemory.Kind.DANGER, agent.level().dimension(),
+                            agent.mob().blockPosition(), SpatialMemory.Source.LEARNED,
+                            Math.clamp(0.4 + loss * 2, 0.4, 1.0), agent.now(), lifetime);
+                }
+                health = now;
+                return objective.tick(agent);
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                health = Double.NaN;
+                objective.stop(agent);
+            }
+        };
+    }
 }

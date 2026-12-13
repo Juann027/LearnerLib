@@ -111,6 +111,42 @@ public final class Evidence {
         return new Estimate(subject, position, newest.position(), knowledge, Math.min(1, 1 - doubt), newest.tick(), senses);
     }
 
+    /**
+     * Negative evidence (since 2.3.0-dev): the agent looked at {@code place} and did not perceive the
+     * subject there. Every live observation of the subject whose believed position (extrapolated as in
+     * {@link #estimate}) lies within {@code radius} loses certainty by {@code factor}; one that drops
+     * below 0.05 is forgotten. Observations elsewhere are untouched, so a contradicted lead fades while
+     * an independent one keeps its weight. Returns how many observations were weakened or dropped.
+     */
+    public int refute(UUID subject, Vec3 place, double radius, double factor, long now) {
+        Objects.requireNonNull(subject);
+        if (!Double.isFinite(radius) || radius < 0 || !Double.isFinite(factor) || factor < 0 || factor >= 1) {
+            throw new IllegalArgumentException("Invalid refutation");
+        }
+        int changed = 0;
+        double limit = radius * radius;
+        var it = entries.entrySet().iterator();
+        var weakened = new java.util.ArrayList<Observation>();
+        while (it.hasNext()) {
+            var item = it.next().getValue();
+            if (!item.subject().equals(subject) || item.confidence(now) <= 0 || item.tick() >= now
+                    || item.predict(now).distanceToSqr(place) > limit) {
+                continue;
+            }
+            changed++;
+            it.remove();
+            double certainty = item.certainty() * factor;
+            if (certainty >= 0.05) {
+                weakened.add(new Observation(item.subject(), item.sense(), item.position(), item.velocity(),
+                        item.tick(), item.lifetime(), certainty));
+            }
+        }
+        for (var item : weakened) {
+            entries.put(new Key(item.subject(), item.sense()), item);
+        }
+        return changed;
+    }
+
     /** Distinct subjects with live observations, most recent first (since 2.2.0). */
     public List<UUID> subjects(long now) {
         var seen = new java.util.LinkedHashSet<UUID>();
