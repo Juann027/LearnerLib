@@ -40,6 +40,16 @@ public final class Squad {
         }
     }
 
+    /**
+     * How members reuse each other's routes under {@link Sharing#FULL} (since 2.2.0). {@code EXACT_SHARED}
+     * (the default) reuses a route that starts next to the member and ends on its exact goal.
+     * {@code TRUNK_SHARED} is experimental: it also reuses the middle of a route that passes next to
+     * the member and ends near its goal; the member walks that trunk, then searches the short rest
+     * alone. {@code INDEPENDENT} shares no routes. Every reused waypoint is revalidated against the
+     * receiving body, which falls back to its own search when one fails.
+     */
+    public enum RouteSharing { INDEPENDENT, EXACT_SHARED, TRUNK_SHARED }
+
     /** Message counters, to verify that coordination stays bounded. */
     public record Traffic(long shared, long delivered, long reservations, long conflicts, long routesShared, long routesReused) {}
 
@@ -59,7 +69,10 @@ public final class Squad {
     private final ArrayList<Reservation> reservations = new ArrayList<>();
     private final HashMap<String, ArrayList<Claim>> roles = new HashMap<>();
     private final ArrayList<Route> routes = new ArrayList<>();
-    private long shared, delivered, reserved, conflicts, routesShared, routesReused;
+    private long shared, delivered, reserved, conflicts, routesShared, routesReused, trunksReused;
+    private RouteSharing routeSharing = RouteSharing.EXACT_SHARED;
+    /** Blocks between a member and a route node it may join, and between a route's end and the member's goal. */
+    static final int TRUNK_JOIN = 3, TRUNK_GOAL = 8, TRUNK_MIN = 4;
 
     public Squad(Settings settings) {
         this.settings = Objects.requireNonNull(settings);
@@ -78,6 +91,20 @@ public final class Squad {
 
     public int members() {
         return members.size();
+    }
+
+    public RouteSharing routeSharing() {
+        return routeSharing;
+    }
+
+    /** Sets how members reuse routes; existing entries stay and are read under the new mode (since 2.2.0). */
+    public void routeSharing(RouteSharing routeSharing) {
+        this.routeSharing = Objects.requireNonNull(routeSharing);
+    }
+
+    /** Routes reused as a partial trunk under {@link RouteSharing#TRUNK_SHARED}, also counted in {@code routesReused}. */
+    public long trunksReused() {
+        return trunksReused;
     }
 
     public Traffic traffic() {
@@ -257,7 +284,7 @@ public final class Squad {
         }
 
         @Override public List<BlockPos> find(BlockPos start, BlockPos goal, long now) {
-            if (!active || settings.sharing() != Sharing.FULL) {
+            if (!active || settings.sharing() != Sharing.FULL || routeSharing == RouteSharing.INDEPENDENT) {
                 return null;
             }
             expire(now);
@@ -269,11 +296,66 @@ public final class Squad {
                     return route.nodes();
                 }
             }
-            return null;
+            if (routeSharing != RouteSharing.TRUNK_SHARED) {
+                return null;
+            }
+            List<BlockPos> best = null;
+            for (var route : routes) {
+                var trunk = trunk(route.nodes(), start, goal);
+                if (trunk != null && (best == null || trunk.size() > best.size())) {
+                    best = trunk;
+                }
+            }
+            if (best != null) {
+                routesReused++;
+                trunksReused++;
+            }
+            return best;
+        }
+
+        /**
+         * The part of {@code nodes} from the node next to {@code start} to the node nearest
+         * {@code goal}, or null when the route does not pass next to the start, does not end near the
+         * goal or would not bring the member clearly closer.
+         */
+        private static List<BlockPos> trunk(List<BlockPos> nodes, BlockPos start, BlockPos goal) {
+            var end = nodes.getLast();
+            if (Math.abs(end.getY() - goal.getY()) > 1 || chebyshev(end, goal) > TRUNK_GOAL) {
+                return null;
+            }
+            int join = -1, joinDistance = Integer.MAX_VALUE;
+            for (int i = 0; i < nodes.size(); i++) {
+                var node = nodes.get(i);
+                int d = chebyshev(node, start);
+                if (node.getY() == start.getY() && d <= TRUNK_JOIN && d <= joinDistance) {
+                    join = i;
+                    joinDistance = d;
+                }
+            }
+            if (join < 0) {
+                return null;
+            }
+            int exit = -1, exitDistance = Integer.MAX_VALUE;
+            for (int i = join; i < nodes.size(); i++) {
+                int d = chebyshev(nodes.get(i), goal);
+                if (d < exitDistance) {
+                    exit = i;
+                    exitDistance = d;
+                }
+            }
+            if (exit - join + 1 < TRUNK_MIN || exitDistance + TRUNK_MIN > chebyshev(start, goal)) {
+                return null;
+            }
+            return nodes.subList(join, exit + 1);
+        }
+
+        private static int chebyshev(BlockPos a, BlockPos b) {
+            return Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getZ() - b.getZ()));
         }
 
         @Override public void offer(BlockPos start, BlockPos goal, List<BlockPos> path, long now) {
-            if (!active || settings.sharing() != Sharing.FULL || path.isEmpty() || path.size() > 512) {
+            if (!active || settings.sharing() != Sharing.FULL || routeSharing == RouteSharing.INDEPENDENT
+                    || path.isEmpty() || path.size() > 512) {
                 return;
             }
             expire(now);

@@ -144,6 +144,8 @@ public final class Movement {
         private Failure failure = Failure.NONE;
         private int searches, repairs, repaired, replans, failures, reused;
         private RouteShare share;
+        /** The current path is a shared trunk that ends short of the goal; ownSearch skips the share once. */
+        private boolean partial, ownSearch;
         private long expansions;
 
         public Driver(Mob mob) {
@@ -309,8 +311,11 @@ public final class Movement {
                 plannedGoal = resolved;
                 requestedGoal = goal;
                 origin = start();
-                var known = share == null || mode != RouteSearch.Mode.GROUND ? null : share.find(origin, plannedGoal, now);
-                if (known != null && !known.isEmpty() && usable(known.getFirst())) {
+                var known = share == null || mode != RouteSearch.Mode.GROUND || ownSearch ? null : share.find(origin, plannedGoal, now);
+                ownSearch = false;
+                if (known != null && !known.isEmpty() && usable(known.getFirst()) && joinable(known.getFirst())) {
+                    // A shared trunk may end short of the goal: the rest is searched alone on arrival.
+                    partial = !known.getLast().equals(plannedGoal);
                     reused++;
                     consecutiveFailures = 0;
                     failure = Failure.NONE;
@@ -805,7 +810,20 @@ public final class Movement {
         }
 
         private State arrivalState() {
+            if (partial) {
+                // End of a shared trunk: search the rest from here, without asking the squad again.
+                partial = false;
+                ownSearch = true;
+                nextPlan = 0;
+                return State.PLANNING;
+            }
             return plannedGoal != null && goal.equals(requestedGoal) ? State.ARRIVED : State.PLANNING;
+        }
+
+        /** A shared route's first node more than two blocks away must be reachable in a straight walk. */
+        private boolean joinable(BlockPos first) {
+            return Math.max(Math.abs(first.getX() - origin.getX()), Math.abs(first.getZ() - origin.getZ())) <= 2
+                    || walkableSegment(first);
         }
 
         public void stop() {
@@ -854,6 +872,8 @@ public final class Movement {
             search = null;
             tail = null;
             origin = null;
+            partial = false;
+            ownSearch = false;
             if (model != null) {
                 model.clear();
             }

@@ -62,6 +62,13 @@ public final class WorkloadBenchmark {
     private static final int GOAL_RADIUS = 12;
     /** Optional scheduler limits "budgetNanos,maxCallbacks"; empty keeps the runtime's defaults. */
     private static final String LIMITS = System.getenv().getOrDefault("OBS_WORK_LIMITS", "");
+    /**
+     * Converge only: each group joins a squad that shares routes {@code exact} or {@code trunk}
+     * (experimental, opt-in), or {@code none} (default, no squads). Needs a 2.2.0 build with
+     * {@code Squad.RouteSharing}.
+     */
+    private static final String SQUAD = System.getenv().getOrDefault("OBS_WORK_SQUAD", "none");
+    private static final ArrayList<dev.chunkobservatory.api.Squad> squads = new ArrayList<>();
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload");
     private static final Observatory.Settings SETTINGS = new Observatory.Settings(4, 8, 32, false, false, false);
     private static final com.sun.management.ThreadMXBean THREADS =
@@ -319,7 +326,7 @@ public final class WorkloadBenchmark {
 
     private static void attach(PathfinderMob pig, int index) {
         var random = new SplittableRandom(index * 7919L + 17);
-        api.attach(pig, ID, SETTINGS, agent -> {
+        var attached = api.attach(pig, ID, SETTINGS, agent -> {
             decisionsOf[index]++;
             var driver = agent.movement();
             var state = driver.state();
@@ -352,6 +359,20 @@ public final class WorkloadBenchmark {
             }
             return Cognition.Status.RUNNING;
         });
+        if (attached != null && MODE.equals("converge") && !SQUAD.equals("none")) {
+            var id = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "workload_group_" + groupOf[index]);
+            var board = api.squad((ServerLevel) pig.level(), id);
+            if (board.members() == 0) {
+                board.settings(new dev.chunkobservatory.api.Squad.Settings(32, 32, dev.chunkobservatory.api.Squad.Sharing.FULL));
+                board.routeSharing(SQUAD.equals("trunk") ? dev.chunkobservatory.api.Squad.RouteSharing.TRUNK_SHARED
+                        : dev.chunkobservatory.api.Squad.RouteSharing.EXACT_SHARED);
+                squads.add(board);
+            }
+            var member = attached.squad(id);
+            if (member != null) {
+                attached.movement().share(member);
+            }
+        }
     }
 
     private static BlockPos goal(net.minecraft.world.entity.Mob pig, int index, SplittableRandom random, long now) {
@@ -458,7 +479,7 @@ public final class WorkloadBenchmark {
                 standCrowdedWaiting, standCrowdedPlanning, standCrowdedDone,
                 routeDrops()[0] - dropStart[0], routeDrops()[1] - dropStart[1],
                 routeDrops()[2] - dropStart[2], routeDrops()[3] - dropStart[3],
-                LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/'));
+                (LIMITS.isBlank() ? "default" : LIMITS.replace(',', '/')) + (SQUAD.equals("none") ? "" : "+squad-" + SQUAD));
     }
 
     private static int countStuck() {
@@ -754,6 +775,17 @@ public final class WorkloadBenchmark {
                     steering()[1] - steerStart[1], steering()[2] - steerStart[2], steering()[3] - steerStart[3],
                     terrain()[0] - terrainStart[0], terrain()[1] - terrainStart[1],
                     terrain()[2] - terrainStart[2], terrain()[3] - terrainStart[3], scheduling(), RUN);
+            if (!squads.isEmpty() && PHASES[phase].equals("learnerlib")) {
+                long reused = 0, trunks = 0, offered = 0;
+                for (var board : squads) {
+                    reused += board.traffic().routesReused();
+                    offered += board.traffic().routesShared();
+                    trunks += board.trunksReused();
+                }
+                System.out.printf(Locale.ROOT, "OBS_SQUAD %d,%s,%s,offered=%d,reused=%d,trunks=%d%n",
+                        COUNTS[position], LABEL, SQUAD, offered, reused, trunks);
+                squads.clear();
+            }
             measuring = false;
             if (++phase == PHASES.length) {
                 phase = 0;
