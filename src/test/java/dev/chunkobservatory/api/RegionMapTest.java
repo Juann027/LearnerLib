@@ -95,6 +95,9 @@ class RegionMapTest {
         var keys = RegionMap.corridor(new BlockPos(0, 64, 0), new BlockPos(100, 64, 0), 1);
         assertTrue(keys.contains(ChunkPos.asLong(3, 0)));
         assertTrue(keys.contains(ChunkPos.asLong(3, 1)));
-        assertTrue(keys.size() <= 7 * 3 + 4, "a narrow band, not the whole rectangle: " + keys.size());
+        assertTrue(keys.size() <= 9 * 3, "an axis-aligned band is at most the padded strip: " + keys.size());
+        var diagonal = RegionMap.corridor(new BlockPos(0, 64, 0), new BlockPos(100, 64, 100), 1);
+        assertTrue(diagonal.contains(ChunkPos.asLong(3, 3)));
+        assertTrue(diagonal.size() < 9 * 9 / 2, "a diagonal band, not the whole rectangle: " + diagonal.size());
     }
 }
