@@ -29,7 +29,8 @@ on:
       limits:
         description: >-
           Space-separated scheduler limits to compare, each "default", "budgetNanos,maxCallbacks" or "adaptive:ceilingNanos,ceilingCallbacks,targetTickNanos";
-          every repetition runs all of them in turn, so they share the runner's conditions
+          every repetition runs all of them in turn, so they share the runner's conditions; "squad:exact" or "squad:independent"
+          runs default limits with converge groups sharing routes in squads
         default: 'default'
 
 concurrency:
@@ -78,8 +79,10 @@ jobs:
             sets="$LIMIT_SETS"; [ $((i % 2)) -eq 0 ] && sets=$(echo "$LIMIT_SETS" | tr ' ' '\n' | tac | tr '\n' ' ')
             for limits in $sets; do
               n=$((n + 1))
-              value=""; [ "$limits" = default ] || value="$limits"
-              OBS_WORK_LIMITS="$value" OBS_BENCH_RUN="r$i" ci/run-server.sh 2400 "build/ci/scale-r$i-l$n.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
+              # A set "squad:exact" or "squad:independent" keeps the default limits and puts converge groups in squads.
+              value=""; squad=none
+              case "$limits" in default) ;; squad:*) squad="${limits#squad:}" ;; *) value="$limits" ;; esac
+              OBS_WORK_LIMITS="$value" OBS_WORK_SQUAD="$squad" OBS_BENCH_RUN="r$i" ci/run-server.sh 2400 "build/ci/scale-r$i-l$n.log" "OBS_WORK_DONE" -I benchmarks/workload.gradle
             done
           done
       - name: Summarize

@@ -40,6 +40,14 @@ public final class Squad {
         }
     }
 
+    /**
+     * How members reuse each other's routes under {@link Sharing#FULL} (since 2.2.0). {@code EXACT_SHARED}
+     * (the default, unchanged behaviour) reuses a route that starts next to the member and ends on its
+     * exact goal; every reused waypoint is revalidated against the receiving body, which falls back to
+     * its own search when one fails. {@code INDEPENDENT} shares no routes: each member plans alone.
+     */
+    public enum RouteSharing { INDEPENDENT, EXACT_SHARED }
+
     /** Message counters, to verify that coordination stays bounded. */
     public record Traffic(long shared, long delivered, long reservations, long conflicts, long routesShared, long routesReused) {}
 
@@ -60,6 +68,7 @@ public final class Squad {
     private final HashMap<String, ArrayList<Claim>> roles = new HashMap<>();
     private final ArrayList<Route> routes = new ArrayList<>();
     private long shared, delivered, reserved, conflicts, routesShared, routesReused;
+    private RouteSharing routeSharing = RouteSharing.EXACT_SHARED;
 
     public Squad(Settings settings) {
         this.settings = Objects.requireNonNull(settings);
@@ -78,6 +87,15 @@ public final class Squad {
 
     public int members() {
         return members.size();
+    }
+
+    public RouteSharing routeSharing() {
+        return routeSharing;
+    }
+
+    /** Sets how members reuse routes; stored routes stay and are read under the new mode (since 2.2.0). */
+    public void routeSharing(RouteSharing routeSharing) {
+        this.routeSharing = Objects.requireNonNull(routeSharing);
     }
 
     public Traffic traffic() {
@@ -257,7 +275,7 @@ public final class Squad {
         }
 
         @Override public List<BlockPos> find(BlockPos start, BlockPos goal, long now) {
-            if (!active || settings.sharing() != Sharing.FULL) {
+            if (!active || settings.sharing() != Sharing.FULL || routeSharing == RouteSharing.INDEPENDENT) {
                 return null;
             }
             expire(now);
@@ -273,7 +291,8 @@ public final class Squad {
         }
 
         @Override public void offer(BlockPos start, BlockPos goal, List<BlockPos> path, long now) {
-            if (!active || settings.sharing() != Sharing.FULL || path.isEmpty() || path.size() > 512) {
+            if (!active || settings.sharing() != Sharing.FULL || routeSharing == RouteSharing.INDEPENDENT
+                    || path.isEmpty() || path.size() > 512) {
                 return;
             }
             expire(now);

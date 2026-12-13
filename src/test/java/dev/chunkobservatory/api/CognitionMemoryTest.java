@@ -193,4 +193,23 @@ class CognitionMemoryTest {
         assertNull(c.find(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0), 300), "shared routes expire");
         assertEquals(1, squad.traffic().routesReused());
     }
+
+    @Test void squadRouteSharingModes() {
+        var squad = new Squad(Squad.Settings.DEFAULT);
+        assertEquals(Squad.RouteSharing.EXACT_SHARED, squad.routeSharing(), "exact sharing stays the default");
+        var a = squad.join(A, () -> Vec3.ZERO);
+        var b = squad.join(B, () -> Vec3.ZERO);
+        var nodes = new java.util.ArrayList<BlockPos>();
+        for (int x = 1; x <= 20; x++) nodes.add(new BlockPos(x, 64, 0));
+        var goal = new BlockPos(20, 64, 0);
+        a.offer(new BlockPos(0, 64, 0), goal, nodes, 0);
+        assertNotNull(b.find(new BlockPos(1, 64, 1), goal, 1), "a route from next to the start to the same goal is reused");
+        assertNull(b.find(new BlockPos(5, 64, 2), goal, 1), "a route that only passes nearby is not reused");
+        assertNull(b.find(new BlockPos(1, 64, 1), new BlockPos(20, 64, 4), 1), "exact sharing needs the same goal");
+        squad.routeSharing(Squad.RouteSharing.INDEPENDENT);
+        assertNull(b.find(new BlockPos(1, 64, 1), goal, 1), "independent members share nothing");
+        a.offer(new BlockPos(0, 64, 0), new BlockPos(30, 64, 0), nodes, 2);
+        squad.routeSharing(Squad.RouteSharing.EXACT_SHARED);
+        assertNull(b.find(new BlockPos(1, 64, 1), new BlockPos(30, 64, 0), 3), "independent members offer nothing either");
+    }
 }
