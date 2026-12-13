@@ -201,23 +201,15 @@ class CognitionMemoryTest {
         var b = squad.join(B, () -> Vec3.ZERO);
         var nodes = new java.util.ArrayList<BlockPos>();
         for (int x = 1; x <= 20; x++) nodes.add(new BlockPos(x, 64, 0));
-        a.offer(new BlockPos(0, 64, 0), new BlockPos(20, 64, 0), nodes, 0);
-        var start = new BlockPos(5, 64, 2);
-        var nearGoal = new BlockPos(20, 64, 4);
-        assertNull(b.find(start, nearGoal, 1), "exact sharing needs the same goal and start");
-        squad.routeSharing(Squad.RouteSharing.TRUNK_SHARED);
-        var trunk = b.find(start, nearGoal, 1);
-        assertNotNull(trunk, "a trunk passing next to the start and ending near the goal is reused");
-        assertEquals(new BlockPos(7, 64, 0), trunk.getFirst(), "the trunk is joined at the nearest node farthest along");
-        assertEquals(new BlockPos(20, 64, 0), trunk.getLast(), "the trunk ends at the node nearest the goal");
-        assertEquals(1, squad.trunksReused());
-        assertNull(b.find(new BlockPos(5, 64, 6), nearGoal, 1), "a route farther than three blocks is not joined");
-        assertNull(b.find(new BlockPos(18, 64, 1), new BlockPos(30, 64, 0), 1), "a route ending far from the goal is not used");
-        assertNull(b.find(new BlockPos(18, 64, 1), new BlockPos(20, 64, 2), 1), "a trunk that barely helps is not used");
-        assertNull(b.find(new BlockPos(5, 65, 2), nearGoal, 1), "the join must be on the start's level");
-        assertNotNull(b.find(new BlockPos(9, 64, 1), nearGoal, 1), "a second member may join the same route");
-        assertNull(b.find(new BlockPos(11, 64, 1), nearGoal, 1), "a third member does not join the same line");
+        var goal = new BlockPos(20, 64, 0);
+        a.offer(new BlockPos(0, 64, 0), goal, nodes, 0);
+        assertNotNull(b.find(new BlockPos(1, 64, 1), goal, 1), "a route from next to the start to the same goal is reused");
+        assertNull(b.find(new BlockPos(5, 64, 2), goal, 1), "a route that only passes nearby is not reused");
+        assertNull(b.find(new BlockPos(1, 64, 1), new BlockPos(20, 64, 4), 1), "exact sharing needs the same goal");
         squad.routeSharing(Squad.RouteSharing.INDEPENDENT);
-        assertNull(b.find(new BlockPos(0, 64, 1), new BlockPos(20, 64, 0), 1), "independent members share nothing");
+        assertNull(b.find(new BlockPos(1, 64, 1), goal, 1), "independent members share nothing");
+        a.offer(new BlockPos(0, 64, 0), new BlockPos(30, 64, 0), nodes, 2);
+        squad.routeSharing(Squad.RouteSharing.EXACT_SHARED);
+        assertNull(b.find(new BlockPos(1, 64, 1), new BlockPos(30, 64, 0), 3), "independent members offer nothing either");
     }
 }

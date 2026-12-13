@@ -1,10 +1,12 @@
-# Compartilhamento de rotas em squads (2.2.0, experimental)
+# Compartilhamento de rotas em squads (2.2.0)
 
-`Squad.routeSharing(...)` escolhe como membros reaproveitam rotas (padrão inalterado: `EXACT_SHARED`):
+`Squad.routeSharing(...)` escolhe como membros reaproveitam rotas (padrão inalterado: `EXACT_SHARED`).
+Na integração ficaram só `INDEPENDENT` e `EXACT_SHARED`; o modo por trecho foi medido, rejeitado e removido
+(decisão do Juan, 13/12/2026). O código do experimento continua no histórico do PR 7 (commits 2d5bc81 a 87fb6aa).
 
 - `INDEPENDENT`: nenhuma rota compartilhada.
 - `EXACT_SHARED` (padrão, comportamento anterior): rota que começa ao lado e termina no mesmo alvo.
-- `TRUNK_SHARED` (experimental, opt-in): também aproveita o trecho do meio de uma rota que passa a até 3 blocos
+- `TRUNK_SHARED` (removido): também aproveita o trecho do meio de uma rota que passa a até 3 blocos
   e termina a até 8 do alvo; o membro percorre o trecho e busca sozinho o resto. No máximo 2 membros entram na
   mesma rota. Todo waypoint reaproveitado é revalidado para o corpo que o recebe; se falhar, busca individual.
 
@@ -23,5 +25,4 @@ em 1000 e metas iguais.
 
 - O modo exato, já padrão para quem usa squads, economiza buscas sem perder metas.
 - O modo trecho economiza buscas mas piora o comportamento (menos metas e chegadas, mais tempo de IA). O limite de
-  2 membros por rota melhorou pouco. Fica opt-in, marcado como experimental e não recomendado até ser revisto;
-  a causa do tempo de IA maior não foi isolada (não perseguido, por economia).
+  2 membros por rota melhorou pouco; a causa do tempo de IA maior não foi isolada. Removido antes da integração.

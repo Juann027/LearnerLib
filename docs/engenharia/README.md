@@ -16,6 +16,15 @@ comando, commit e ambiente), o que foi **estimado** e o que é **teórico**.
 | [RESULTADOS_COLISOES.md](RESULTADOS_COLISOES.md) | Contatos com parede, quinas nas curvas e sobreposição entre agentes |
 | [RESULTADOS_BENCHMARKS_AMPLOS.md](RESULTADOS_BENCHMARKS_AMPLOS.md) | Outros corpos e terrenos, água, tempo-limite de waypoint e matriz final do PR 6 |
 | [BASELINE_2_2_0_CONSOLIDADA.md](BASELINE_2_2_0_CONSOLIDADA.md) | A 2.2.0 com os PRs 2 e 3 integrados: comparação com a original e escala até 4000 agentes |
+| [RESULTADOS_SCHEDULER_ESCALA.md](RESULTADOS_SCHEDULER_ESCALA.md) | Limite de agentes configurável, limites por tick, limites adaptativos opt-in e escala até 8192 |
+| [RESULTADOS_SQUAD_ROTAS.md](RESULTADOS_SQUAD_ROTAS.md) | Modos de compartilhamento de rotas em squad; o modo por trecho foi medido e rejeitado |
+
+## Checkpoint da 2.2.0 consolidada
+
+O ramo `phase/2.2.0-adaptive-intelligence` reúne os PRs 2 a 7 (navegação, chunks por tick, TerrainModel,
+scheduler, colisões, benchmarks amplos e squads). A tag `checkpoint/2.2.0-consolidada` marca esse ponto; não é
+uma release nem muda a versão. Padrões preservados: scheduler adaptativo desligado, limite de 4096 agentes,
+squads com `EXACT_SHARED`, flutuação só para mobs cuja navegação flutua. `main` continua na 2.1.7.
 
 Os resultados brutos de cada execução ficam nos logs e artefatos do workflow `CI` e do workflow
 `Compare` no GitHub Actions. As tabelas destes documentos citam o run de origem.

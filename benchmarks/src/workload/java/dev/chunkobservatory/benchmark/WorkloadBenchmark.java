@@ -63,8 +63,8 @@ public final class WorkloadBenchmark {
     /** Optional scheduler limits "budgetNanos,maxCallbacks"; empty keeps the runtime's defaults. */
     private static final String LIMITS = System.getenv().getOrDefault("OBS_WORK_LIMITS", "");
     /**
-     * Converge only: each group joins a squad that shares routes {@code exact} or {@code trunk}
-     * (experimental, opt-in), or {@code none} (default, no squads). Needs a 2.2.0 build with
+     * Converge only: each group joins a squad that shares routes {@code exact} or plans
+     * {@code independent}ly, or {@code none} (default, no squads). Needs a 2.2.0 build with
      * {@code Squad.RouteSharing}.
      */
     private static final String SQUAD = System.getenv().getOrDefault("OBS_WORK_SQUAD", "none");
@@ -364,7 +364,7 @@ public final class WorkloadBenchmark {
             var board = api.squad((ServerLevel) pig.level(), id);
             if (board.members() == 0) {
                 board.settings(new dev.chunkobservatory.api.Squad.Settings(32, 32, dev.chunkobservatory.api.Squad.Sharing.FULL));
-                board.routeSharing(SQUAD.equals("trunk") ? dev.chunkobservatory.api.Squad.RouteSharing.TRUNK_SHARED
+                board.routeSharing(SQUAD.equals("independent") ? dev.chunkobservatory.api.Squad.RouteSharing.INDEPENDENT
                         : dev.chunkobservatory.api.Squad.RouteSharing.EXACT_SHARED);
                 squads.add(board);
             }
@@ -776,14 +776,13 @@ public final class WorkloadBenchmark {
                     terrain()[0] - terrainStart[0], terrain()[1] - terrainStart[1],
                     terrain()[2] - terrainStart[2], terrain()[3] - terrainStart[3], scheduling(), RUN);
             if (!squads.isEmpty() && PHASES[phase].equals("learnerlib")) {
-                long reused = 0, trunks = 0, offered = 0;
+                long reused = 0, offered = 0;
                 for (var board : squads) {
                     reused += board.traffic().routesReused();
                     offered += board.traffic().routesShared();
-                    trunks += board.trunksReused();
                 }
-                System.out.printf(Locale.ROOT, "OBS_SQUAD %d,%s,%s,offered=%d,reused=%d,trunks=%d%n",
-                        COUNTS[position], LABEL, SQUAD, offered, reused, trunks);
+                System.out.printf(Locale.ROOT, "OBS_SQUAD %d,%s,%s,offered=%d,reused=%d%n",
+                        COUNTS[position], LABEL, SQUAD, offered, reused);
                 squads.clear();
             }
             measuring = false;
