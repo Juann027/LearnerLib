@@ -90,6 +90,7 @@ public final class SteeringSuite {
         checks.add(new ChunkDowngrade(spawnBase.offset(0, 0, 128)));
         checks.add(new DeferredSteering(spawnBase.offset(160, 0, 0)));
         checks.add(new FluidFloat(spawnBase.offset(0, 0, 192)));
+        checks.add(new LearnDanger(spawnBase.offset(0, 0, 448)));
     }
 
     @SubscribeEvent
@@ -645,6 +646,109 @@ public final class SteeringSuite {
         @Override void finish() {
             agents.forEach(Observatory.Agent::detach);
             mobs.forEach(Mob::discard);
+        }
+    }
+
+    /**
+     * Demo: learning to avoid a hazard the terrain model cannot see. Two corridors join at both ends;
+     * the short one holds a scripted trap (damage the check applies, standing in for an unseen
+     * attacker or trap). A pig wrapped in {@link Tactics#wary} with {@link Tactics#avoidRemembered}
+     * crosses twice, as does a plain pig in an identical arena. The learner should be hurt on the
+     * first crossing only and take the long corridor the second time; the plain pig is hurt both times.
+     */
+    private static final class LearnDanger extends Check {
+        final BlockPos[] origins;
+        Observatory api;
+        final Pig[] pigs = new Pig[2];
+        final Observatory.Agent[] agents = new Observatory.Agent[2];
+        final int[][] hits = new int[2][2];
+        final int[] trip = new int[2];
+        final boolean[] sent = new boolean[2];
+        final boolean[] arrived = new boolean[2];
+        final int[] tripTicks = new int[2];
+        final double[] maxZ = new double[2];
+
+        LearnDanger(BlockPos o) {
+            super("learn-danger");
+            origins = new BlockPos[] {o, o.offset(0, 0, 20)};
+        }
+
+        @Override void prepare() {
+            for (var o : origins) {
+                force(overworld, o.offset(-6, 0, -4), o.offset(22, 0, 14), true);
+                fill(overworld, o.offset(-4, -4, -2), o.offset(20, 4, 12), Blocks.STONE.defaultBlockState());
+                fill(overworld, o.offset(-3, 0, -1), o.offset(19, 3, 11), Blocks.AIR.defaultBlockState());
+                // Short corridor z 1..3 (x 1..15), long corridor z 6..11; both open at x <= 0 and x >= 16.
+                fill(overworld, o.offset(1, 0, -1), o.offset(15, 3, 0), Blocks.STONE.defaultBlockState());
+                fill(overworld, o.offset(1, 0, 4), o.offset(15, 3, 5), Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            for (int i = 0; i < 2; i++) {
+                final int index = i;
+                var o = origins[i];
+                pigs[i] = pig(overworld, o.offset(0, 0, 2));
+                var goal = o.offset(16, 0, 2);
+                Cognition.Action<Observatory.Agent> cross = new Cognition.Action<>() {
+                    @Override public Cognition.Status tick(Observatory.Agent agent) {
+                        if (!sent[index]) {
+                            sent[index] = true;
+                            agent.movement().moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
+                        }
+                        return Cognition.Status.RUNNING;
+                    }
+                };
+                var action = i == 0 ? Tactics.wary(cross, 0.05, 2_400) : cross;
+                agents[i] = api.attach(pigs[i], ID, Observatory.Settings.STANDARD, action);
+                if (agents[i] == null) throw new AssertionError("Could not attach pig " + i);
+                if (i == 0) Tactics.avoidRemembered(agents[i]);
+            }
+        }
+
+        @Override boolean tick() {
+            boolean done = true;
+            for (int i = 0; i < 2; i++) {
+                var o = origins[i];
+                var pig = pigs[i];
+                if (trip[i] >= 2) continue;
+                done = false;
+                double x = pig.getX() - o.getX(), z = pig.getZ() - o.getZ();
+                if (x >= 7 && x < 10 && z < 5 && pig.hurt(overworld.damageSources().generic(), 1.0f)) {
+                    hits[i][trip[i]]++;
+                }
+                if (trip[i] == 1) maxZ[i] = Math.max(maxZ[i], z);
+                tripTicks[i]++;
+                boolean there = near(pig, o.offset(16, 0, 2), 1.5);
+                if (there || tripTicks[i] > 900) {
+                    if (trip[i] == 1) arrived[i] = there;
+                    agents[i].movement().stop();
+                    trip[i]++;
+                    tripTicks[i] = 0;
+                    if (trip[i] < 2) {
+                        pig.setHealth(pig.getMaxHealth());
+                        var start = Vec3.atBottomCenterOf(o.offset(0, 0, 2));
+                        pig.teleportTo(start.x, start.y, start.z);
+                        pig.setDeltaMovement(Vec3.ZERO);
+                        sent[i] = false;
+                    }
+                }
+            }
+            if (!done) return false;
+            int remembered = agents[0].memory().snapshot(agents[0].now()).size();
+            report(hits[0][0] > 0 && hits[0][1] == 0 && arrived[0] && maxZ[0] >= 6 && hits[1][0] > 0 && hits[1][1] > 0,
+                    "learner hits=%d/%d arrived=%s maxZ=%.1f memories=%d plain hits=%d/%d maxZ=%.1f",
+                    hits[0][0], hits[0][1], arrived[0], maxZ[0], remembered, hits[1][0], hits[1][1], maxZ[1]);
+            return true;
+        }
+
+        @Override void finish() {
+            for (int i = 0; i < 2; i++) {
+                if (agents[i] != null) agents[i].detach();
+                if (pigs[i] != null) pigs[i].discard();
+                force(overworld, origins[i].offset(-6, 0, -4), origins[i].offset(22, 0, 14), false);
+            }
         }
     }
 }
