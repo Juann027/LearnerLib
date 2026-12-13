@@ -950,4 +950,173 @@ public final class Tactics {
         return new Cognition.Choice<>(agent -> agent.adaptation().adjust(key, score.applyAsDouble(agent), agent.now()),
                 recorded);
     }
+
+    // ---------------------------------------------------------------- long-range travel
+
+    /**
+     * Long-range travel settings (since 2.3.0-dev, prototype).
+     *
+     * @param direct horizontal distance under which the driver goes straight to the goal (at most 48)
+     * @param margin chunks on each side of the straight corridor that the region map covers
+     * @param maxReplans failed stretches tolerated before giving up
+     * @param blockTicks how long a failed stretch is avoided
+     * @param planLimit components the region plan may expand
+     */
+    public record Travel(double speed, int direct, int margin, int maxReplans, int blockTicks, int planLimit) {
+        public static final Travel DEFAULT = new Travel(1.0, 24, 1, 6, 1_200, 2_048);
+
+        public Travel {
+            if (!Double.isFinite(speed) || speed <= 0 || speed > 4 || direct < 4 || direct > 48 || margin < 0
+                    || margin > 4 || maxReplans < 0 || maxReplans > 64 || blockTicks < 1 || blockTicks > 72_000
+                    || planLimit < 1 || planLimit > 65_536) {
+                throw new IllegalArgumentException("Invalid travel settings");
+            }
+        }
+    }
+
+    /** Where a {@link Journey} stands. */
+    public enum Leg { IDLE, PREPARING, LOCAL, ROUTED, ARRIVED, FAILED }
+
+    /**
+     * Travels to a goal that may be far beyond the driver's local planning range (since 2.3.0-dev,
+     * prototype). Near the goal it moves there directly. Farther away it builds the {@link RegionMap}
+     * corridor over several ticks, plans across regions, and gives the driver one intermediate cell at a
+     * time; the driver still plans every stretch exactly. A stretch the driver cannot complete is blocked
+     * in the map and the rest is replanned from where the agent stands. Stopping keeps the plan, so a
+     * {@link Resumable} wrapper resumes the same journey; a new goal discards it. Unknown (unloaded)
+     * terrain is never assumed passable: the journey fails instead.
+     */
+    public static final class Journey implements Cognition.Action<Observatory.Agent> {
+        private final Function<Observatory.Agent, BlockPos> destination;
+        private final RegionMap map;
+        private final Travel settings;
+        private BlockPos goal;
+        private RegionMap.Plan plan;
+        private int index;
+        private int replans;
+        private BlockPos target;
+        private Leg leg = Leg.IDLE;
+        private String reason = "";
+
+        Journey(Function<Observatory.Agent, BlockPos> destination, RegionMap map, Travel settings) {
+            this.destination = Objects.requireNonNull(destination);
+            this.map = Objects.requireNonNull(map);
+            this.settings = Objects.requireNonNull(settings);
+        }
+
+        public Leg leg() { return leg; }
+        public int replans() { return replans; }
+        /** Why the journey failed, empty otherwise. */
+        public String reason() { return reason; }
+        /** The current plan's cells, or an empty list. */
+        public List<BlockPos> waypoints() { return plan == null ? List.of() : plan.waypoints(); }
+
+        @Override public Cognition.Status tick(Observatory.Agent agent) {
+            var wanted = destination.apply(agent);
+            if (wanted == null) {
+                return fail(agent, "no destination");
+            }
+            if (!wanted.equals(goal)) {
+                goal = wanted.immutable();
+                plan = null;
+                replans = 0;
+                target = null;
+            }
+            var position = agent.mob().blockPosition();
+            if (close(position, goal, 1.5)) {
+                stop(agent);
+                leg = Leg.ARRIVED;
+                return Cognition.Status.SUCCESS;
+            }
+            var driver = agent.movement();
+            long now = agent.now();
+            if (horizontal(position, goal) <= settings.direct()) {
+                leg = Leg.LOCAL;
+                return follow(agent, goal, -1);
+            }
+            if (plan == null) {
+                var readiness = map.prepare(agent.level(), position, goal, settings.margin(), now);
+                if (readiness == RegionMap.Readiness.TOO_LARGE) {
+                    return fail(agent, "the corridor needs more regions than the map keeps");
+                }
+                if (readiness == RegionMap.Readiness.BUILDING) {
+                    leg = Leg.PREPARING;
+                    return Cognition.Status.RUNNING;
+                }
+                plan = map.plan(position, goal, now, settings.planLimit());
+                if (plan == null) {
+                    return fail(agent, "no route through loaded terrain is known");
+                }
+                index = 0;
+                target = null;
+            }
+            leg = Leg.ROUTED;
+            var cells = plan.waypoints();
+            while (index < cells.size() - 1 && close(position, cells.get(index), 1.5)) {
+                index++;
+            }
+            int chosen = index;
+            while (chosen + 1 < cells.size() && chosen - index < 2
+                    && horizontal(position, cells.get(chosen + 1)) <= settings.direct()) {
+                chosen++;
+            }
+            if (driver.state() == Movement.State.ARRIVED && target != null && target.equals(cells.get(chosen))
+                    && chosen < cells.size() - 1) {
+                index = chosen + 1;
+                chosen = index;
+            }
+            return follow(agent, cells.get(chosen), chosen);
+        }
+
+        private Cognition.Status follow(Observatory.Agent agent, BlockPos next, int waypoint) {
+            var driver = agent.movement();
+            var state = driver.state();
+            if (state == Movement.State.BLOCKED && next.equals(target)) {
+                if (++replans > settings.maxReplans()) {
+                    return fail(agent, "too many failed stretches");
+                }
+                if (waypoint >= 0 && plan != null && waypoint / 2 < plan.stretches().size()) {
+                    map.block(plan.stretches().get(waypoint / 2), agent.now() + settings.blockTicks());
+                }
+                plan = null;
+                target = null;
+                driver.stop();
+                return Cognition.Status.RUNNING;
+            }
+            if (!next.equals(target) || state == Movement.State.IDLE || state == Movement.State.ARRIVED) {
+                target = next;
+                driver.moveTo(next, RouteSearch.Mode.GROUND, settings.speed());
+            }
+            return Cognition.Status.RUNNING;
+        }
+
+        private Cognition.Status fail(Observatory.Agent agent, String why) {
+            stop(agent);
+            leg = Leg.FAILED;
+            reason = why;
+            plan = null;
+            return Cognition.Status.FAILURE;
+        }
+
+        @Override public void stop(Observatory.Agent agent) {
+            if (target != null) {
+                agent.movement().stop();
+            }
+            target = null;
+        }
+
+        private static boolean close(BlockPos a, BlockPos b, double distance) {
+            return horizontal(a, b) <= distance && Math.abs(a.getY() - b.getY()) <= 2;
+        }
+
+        private static double horizontal(BlockPos a, BlockPos b) {
+            double dx = a.getX() - b.getX(), dz = a.getZ() - b.getZ();
+            return Math.sqrt(dx * dx + dz * dz);
+        }
+    }
+
+    /** A long-range {@link Journey} over a region map, which agents of the same body may share. */
+    public static Journey travel(Function<Observatory.Agent, BlockPos> destination, RegionMap map, Travel settings) {
+        return new Journey(destination, map, settings);
+    }
 }
