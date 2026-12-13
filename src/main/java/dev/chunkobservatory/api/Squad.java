@@ -275,7 +275,8 @@ public final class Squad {
                 }
                 return false;
             }
-            int slot = previous >= 0 && previous < max && claims.stream().noneMatch(c -> c.slot() == previous) ? previous : -1;
+            int kept = previous;
+            int slot = kept >= 0 && kept < max && claims.stream().noneMatch(c -> c.slot() == kept) ? kept : -1;
             for (int candidate = 0; slot < 0 && candidate < max; candidate++) {
                 int taken = candidate;
                 if (claims.stream().noneMatch(c -> c.slot() == taken)) {
