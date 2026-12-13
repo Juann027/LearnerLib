@@ -101,6 +101,57 @@ class RegionMapTest {
         assertTrue(diagonal.size() < 9 * 9 / 2, "a diagonal band, not the whole rectangle: " + diagonal.size());
     }
 
+    @Test void corridorRefusesFarGoalsBeforeListingThem() {
+        assertNull(RegionMap.corridor(new BlockPos(0, 64, 0), new BlockPos(1_000_000, 64, 0), 1, 128));
+        assertNull(RegionMap.corridor(new BlockPos(0, 64, 0), new BlockPos(-900_000, 64, 700_000), 2, 128));
+        var near = RegionMap.corridor(new BlockPos(0, 64, 0), new BlockPos(300, 64, 200), 1, 128);
+        assertNotNull(near);
+        assertTrue(near.size() <= 128);
+    }
+
+    @Test void boundedCorridorMatchesAFullScan() {
+        int[][] ends = {{0, 0, 100, 0}, {0, 0, 0, -100}, {0, 0, 100, 100}, {-40, 7, 230, -95}, {5, 5, 5, 5},
+                {0, 0, 37, 250}, {300, -20, -10, 31}};
+        for (int[] e : ends) {
+            for (int margin = 0; margin <= 4; margin++) {
+                var from = new BlockPos(e[0], 64, e[1]);
+                var to = new BlockPos(e[2], 64, e[3]);
+                var expected = new java.util.HashSet<Long>();
+                int ax = from.getX() >> 4, az = from.getZ() >> 4, bx = to.getX() >> 4, bz = to.getZ() >> 4;
+                double dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz, r = margin + 0.75;
+                for (int x = Math.min(ax, bx) - margin; x <= Math.max(ax, bx) + margin; x++) {
+                    for (int z = Math.min(az, bz) - margin; z <= Math.max(az, bz) + margin; z++) {
+                        double t = length2 == 0 ? 0 : Math.clamp(((x - ax) * dx + (z - az) * dz) / length2, 0, 1);
+                        double ex = ax + t * dx - x, ez = az + t * dz - z;
+                        if (ex * ex + ez * ez <= r * r) {
+                            expected.add(ChunkPos.asLong(x, z));
+                        }
+                    }
+                }
+                var actual = RegionMap.corridor(from, to, margin);
+                assertEquals(expected, new java.util.HashSet<>(actual), java.util.Arrays.toString(e) + " margin " + margin);
+                assertEquals(expected.size(), actual.size(), "no duplicates");
+            }
+        }
+    }
+
+    @Test void climbingLinksRegionsOnlyForProfilesThatClimb() {
+        var world = new TerrainModelTest.FakeVolume();
+        for (int z = -16; z <= 47; z++) {
+            for (int y = 64; y <= 67; y++) {
+                world.set(20, y, z, Blocks.STONE.defaultBlockState());
+            }
+        }
+        var from = new BlockPos(0, 64, 0);
+        var to = new BlockPos(40, 64, 0);
+        assertNull(built(world, TerrainModelTest.PIG).graph().plan(from, to, Set.of(), 4_096),
+                "a walker cannot cross a closed four-block wall");
+        var climber = TerrainModelTest.PIG.withClimbing(NavigationProfile.Climbing.of(6).withDescent(6));
+        var map = built(world, climber);
+        assertNotNull(map.graph().plan(from, to, Set.of(), 4_096), "a climber goes over it");
+        assertTrue(map.memoryEstimate() >= 16L * 256 * 13, "memory estimate counts every cell: " + map.memoryEstimate());
+    }
+
     @Test void innerWalkBendsThroughTheGapInsideOneChunk() {
         var graph = built(walled(), TerrainModelTest.PIG).graph();
         var from = new BlockPos(17, 64, 34);

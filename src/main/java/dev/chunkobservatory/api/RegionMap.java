@@ -36,15 +36,25 @@ public final class RegionMap {
      * @param buildsPerCall regions built at most per {@link #prepare} call, 1 to 16
      * @param ttl ticks after which a region is rebuilt when used again, 20 to 72 000
      * @param maxBlocked failed stretches remembered, 0 to 1024
+     * @param budgetMicros server-thread time this map may spend building regions per tick, across every
+     *                     {@link #prepare} call of that tick, 100 to 50 000 microseconds. One region build is
+     *                     not divisible: the first build of a tick always runs, a further one only when the
+     *                     time spent plus the average build time fits the budget.
      */
-    public record Settings(int maxRegions, int buildsPerCall, int ttl, int maxBlocked) {
-        public static final Settings DEFAULT = new Settings(128, 1, 1_200, 256);
+    public record Settings(int maxRegions, int buildsPerCall, int ttl, int maxBlocked, int budgetMicros) {
+        public static final Settings DEFAULT = new Settings(128, 1, 1_200, 256, 2_000);
 
         public Settings {
             if (maxRegions < 1 || maxRegions > 1_024 || buildsPerCall < 1 || buildsPerCall > 16 || ttl < 20
-                    || ttl > 72_000 || maxBlocked < 0 || maxBlocked > 1_024) {
+                    || ttl > 72_000 || maxBlocked < 0 || maxBlocked > 1_024 || budgetMicros < 100
+                    || budgetMicros > 50_000) {
                 throw new IllegalArgumentException("Invalid region map settings");
             }
+        }
+
+        /** Settings with the default per-tick budget of 2 ms. */
+        public Settings(int maxRegions, int buildsPerCall, int ttl, int maxBlocked) {
+            this(maxRegions, buildsPerCall, ttl, maxBlocked, 2_000);
         }
     }
 
@@ -73,6 +83,11 @@ public final class RegionMap {
     private Graph graph;
     private long builds;
     private long buildNanos;
+    private java.lang.ref.WeakReference<ServerLevel> level;
+    private int rebinds;
+    private long tick = Long.MIN_VALUE;
+    private long tickNanos;
+    private long deferred;
 
     /** A map for one body over the band of feet heights {@code minY..maxY} (at most 48 blocks). */
     public RegionMap(NavigationProfile profile, int minY, int maxY, Settings settings) {
@@ -102,6 +117,28 @@ public final class RegionMap {
         return buildNanos;
     }
 
+    /** Times the map was moved to another level, which forgets every region it had. */
+    public int rebinds() {
+        return rebinds;
+    }
+
+    /** {@link #prepare} calls that stopped building because the tick's time budget was spent. */
+    public long deferred() {
+        return deferred;
+    }
+
+    /**
+     * An estimate of the memory the kept regions use, in bytes: one byte per cell of the band, the exits
+     * and the component centroids (since 2.3.0-dev). About 13 KB per region for a 48-block band.
+     */
+    public long memoryEstimate() {
+        long bytes = 0;
+        for (var region : regions.values()) {
+            bytes += 64 + region.cells.length + region.exits.size() * 72L + region.centroids.length * 8L;
+        }
+        return bytes;
+    }
+
     /** Forgets every region; they are rebuilt when needed. */
     public void invalidate() {
         regions.clear();
@@ -128,17 +165,38 @@ public final class RegionMap {
     }
 
     /**
-     * Builds, within the per-call budget, the missing or stale regions of the corridor of loaded chunks
-     * around the segment from {@code from} to {@code to} ({@code margin} chunks on each side). READY when
-     * the corridor is built; TOO_LARGE when it has more chunks than {@link Settings#maxRegions}.
-     * Unloaded chunks of the corridor are skipped and stay unknown.
+     * Builds, within the per-call and per-tick budgets, the missing or stale regions of the corridor of
+     * loaded chunks around the segment from {@code from} to {@code to} ({@code margin} chunks on each
+     * side). READY when the corridor is built; TOO_LARGE when it has more chunks than
+     * {@link Settings#maxRegions}, decided before the corridor is listed. Unloaded chunks of the corridor
+     * are skipped and stay unknown, and kept regions whose chunk was unloaded are dropped once per tick.
+     *
+     * <p>A map belongs to one level and one body: called with another level, it forgets every region
+     * before building (see {@link #rebinds}). Use one map per level for agents in several dimensions.
      */
     public Readiness prepare(ServerLevel level, BlockPos from, BlockPos to, int margin, long now) {
-        var corridor = corridor(from, to, Math.clamp(margin, 0, 4));
-        if (corridor.size() > settings.maxRegions()) {
+        Objects.requireNonNull(level);
+        var corridor = corridor(from, to, Math.clamp(margin, 0, 4), settings.maxRegions());
+        if (corridor == null) {
             return Readiness.TOO_LARGE;
         }
+        var bound = this.level == null ? null : this.level.get();
+        if (bound != level) {
+            if (!regions.isEmpty() || bound != null) {
+                rebinds++;
+            }
+            invalidate();
+            this.level = new java.lang.ref.WeakReference<>(level);
+        }
         var volume = new Movement.LevelVolume(level);
+        if (now != tick) {
+            tick = now;
+            tickNanos = 0;
+            if (regions.values().removeIf(r -> !volume.available(ChunkPos.getX(r.key) << 4, ChunkPos.getZ(r.key) << 4))) {
+                graph = null;
+            }
+        }
+        long budget = settings.budgetMicros() * 1_000L;
         int built = 0;
         for (long key : corridor) {
             var region = regions.get(key);
@@ -155,22 +213,51 @@ public final class RegionMap {
             if (built >= settings.buildsPerCall()) {
                 return Readiness.BUILDING;
             }
+            long average = builds == 0 ? 0 : buildNanos / builds;
+            if (tickNanos > 0 && tickNanos + average > budget) {
+                deferred++;
+                return Readiness.BUILDING;
+            }
+            long before = buildNanos;
             build(volume, key, now);
+            tickNanos += buildNanos - before;
             built++;
         }
         return built > 0 && built >= settings.buildsPerCall() ? Readiness.BUILDING : Readiness.READY;
     }
 
     static List<Long> corridor(BlockPos from, BlockPos to, int margin) {
+        return corridor(from, to, margin, Integer.MAX_VALUE);
+    }
+
+    /**
+     * The chunks within {@code margin + 0.75} chunks of the segment, or null when there are more than
+     * {@code limit}. The count is bounded before listing: a band of half-width {@code margin + 0.75} holds
+     * at least {@code 2 * margin + 1} chunks for each chunk along its longer axis. Only a narrow window
+     * around the segment is visited per column, never the whole rectangle between the end points.
+     */
+    static List<Long> corridor(BlockPos from, BlockPos to, int margin, int limit) {
         int ax = from.getX() >> 4, az = from.getZ() >> 4, bx = to.getX() >> 4, bz = to.getZ() >> 4;
+        boolean swap = Math.abs(bz - az) > Math.abs(bx - ax);
+        int au = swap ? az : ax, av = swap ? ax : az, bu = swap ? bz : bx, bv = swap ? bx : bz;
+        if ((Math.abs((long) bu - au) + 1) * (2L * margin + 1) > limit) {
+            return null;
+        }
+        double du = bu - au, dv = bv - av, length2 = du * du + dv * dv, radius = margin + 0.75;
+        double slope = du == 0 ? 0 : dv / du;
+        int window = (int) Math.ceil(radius * Math.sqrt(1 + slope * slope)) + 1;
         var keys = new ArrayList<Long>();
-        double dx = bx - ax, dz = bz - az, length2 = dx * dx + dz * dz;
-        for (int x = Math.min(ax, bx) - margin; x <= Math.max(ax, bx) + margin; x++) {
-            for (int z = Math.min(az, bz) - margin; z <= Math.max(az, bz) + margin; z++) {
-                double t = length2 == 0 ? 0 : Math.clamp(((x - ax) * dx + (z - az) * dz) / length2, 0, 1);
-                double ex = ax + t * dx - x, ez = az + t * dz - z;
-                if (ex * ex + ez * ez <= (margin + 0.75) * (margin + 0.75)) {
-                    keys.add(ChunkPos.asLong(x, z));
+        for (int u = Math.min(au, bu) - margin; u <= Math.max(au, bu) + margin; u++) {
+            double along = du == 0 ? 0 : Math.clamp((u - au) / du, 0, 1);
+            double center = av + along * dv;
+            for (int v = (int) Math.floor(center) - window; v <= (int) Math.ceil(center) + window; v++) {
+                double t = length2 == 0 ? 0 : Math.clamp(((u - au) * du + (v - av) * dv) / length2, 0, 1);
+                double eu = au + t * du - u, ev = av + t * dv - v;
+                if (eu * eu + ev * ev <= radius * radius) {
+                    if (keys.size() >= limit) {
+                        return null;
+                    }
+                    keys.add(swap ? ChunkPos.asLong(v, u) : ChunkPos.asLong(u, v));
                 }
             }
         }
@@ -186,8 +273,10 @@ public final class RegionMap {
         var queue = new ArrayDeque<Integer>();
         double[] sums = new double[MAX_COMPONENTS * 4];
         int components = 0;
-        int rise = 1; // climbing profiles (PR 8) widen this to their climb height once both are merged
-        int drop = Math.max(1, model.maxDrop);
+        // Climbing profiles link cells up to their climb height and down to their descent limit; every
+        // other profile keeps a one-block rise and its safe drop.
+        int rise = model.climb > 0 ? Math.max(1, model.climb) : 1;
+        int drop = Math.max(1, model.climb > 0 ? model.descent : model.maxDrop);
         var a = new BlockPos.MutableBlockPos();
         var b = new BlockPos.MutableBlockPos();
         for (int start = 0; start < region.cells.length; start++) {

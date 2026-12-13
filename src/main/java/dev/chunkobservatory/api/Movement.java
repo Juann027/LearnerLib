@@ -425,10 +425,10 @@ public final class Movement {
             return NavigationProfile.of(mob);
         }
 
-        private static boolean sameBody(NavigationProfile a, NavigationProfile b) {
+        static boolean sameBody(NavigationProfile a, NavigationProfile b) {
             return b != null && a.width() == b.width() && a.height() == b.height() && a.stepHeight() == b.stepHeight()
                     && a.jumpHeight() == b.jumpHeight() && a.canJump() == b.canJump() && a.safeDrop() == b.safeDrop()
-                    && a.doorPermission() == b.doorPermission() && a.climbing() == b.climbing();
+                    && a.doorPermission() == b.doorPermission() && java.util.Objects.equals(a.climbing(), b.climbing());
         }
 
         /** The node the body rests in; a mob in the air above its floor uses the cell below. */

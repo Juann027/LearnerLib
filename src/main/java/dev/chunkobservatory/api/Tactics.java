@@ -1098,6 +1098,10 @@ public final class Tactics {
                 return follow(agent, goal, -1);
             }
             if (plan == null) {
+                var body = driver.profile() != null ? driver.profile() : NavigationProfile.of(agent.mob());
+                if (!Movement.Driver.sameBody(map.profile(), body)) {
+                    return fail(agent, "the region map was built for another body");
+                }
                 var readiness = map.prepare(agent.level(), position, goal, settings.margin(), now);
                 if (readiness == RegionMap.Readiness.TOO_LARGE) {
                     return fail(agent, "the corridor needs more regions than the map keeps");
