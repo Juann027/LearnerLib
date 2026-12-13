@@ -418,7 +418,8 @@ public final class Movement {
             if (last != null && profile == null && last.width() == Math.clamp(mob.getBbWidth(), 0.1, 2.98)
                     && last.height() == Math.clamp(mob.getBbHeight(), 0.1, 4)
                     && last.stepHeight() == Math.clamp(mob.maxUpStep(), 0, 1.5)
-                    && last.safeDrop() == Math.clamp(mob.getMaxFallDistance(), 0, 16) && last.doorPermission() == null) {
+                    && last.safeDrop() == Math.clamp(mob.getMaxFallDistance(), 0, 16) && last.doorPermission() == null
+                    && last.climbing() == null) {
                 return last;
             }
             return NavigationProfile.of(mob);
@@ -427,7 +428,7 @@ public final class Movement {
         private static boolean sameBody(NavigationProfile a, NavigationProfile b) {
             return b != null && a.width() == b.width() && a.height() == b.height() && a.stepHeight() == b.stepHeight()
                     && a.jumpHeight() == b.jumpHeight() && a.canJump() == b.canJump() && a.safeDrop() == b.safeDrop()
-                    && a.doorPermission() == b.doorPermission();
+                    && a.doorPermission() == b.doorPermission() && a.climbing() == b.climbing();
         }
 
         /** The node the body rests in; a mob in the air above its floor uses the cell below. */
@@ -512,7 +513,8 @@ public final class Movement {
                     };
             return new RouteSearch(mode, from, to, cost, terrain::edge, limit, true,
                     mode == RouteSearch.Mode.GROUND && !cardinalRetry,
-                    mode == RouteSearch.Mode.GROUND ? Math.max(1, active.safeDrop()) : 1);
+                    mode == RouteSearch.Mode.GROUND ? Math.max(1, active.descentLimit()) : 1,
+                    mode == RouteSearch.Mode.GROUND ? terrain.climb : 0);
         }
 
         private void advancePath(ServerLevel level) {
@@ -584,6 +586,11 @@ public final class Movement {
             if (age == 0 && mode == RouteSearch.Mode.GROUND) {
                 shortcut = false;
                 waypointTimeout = 12;
+                // A climb or a descent along a wall moves about 0.2 blocks a tick: allow for it.
+                int rise = Math.abs(next.getY() - mob.getBlockY());
+                if (rise > 1) {
+                    waypointTimeout += rise * 8;
+                }
                 int end = index;
                 while (end + 1 < path.size() && end - index < 3
                         && path.get(end + 1).getY() == next.getY()) {
