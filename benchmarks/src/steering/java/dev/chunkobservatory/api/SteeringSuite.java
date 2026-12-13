@@ -1037,6 +1037,33 @@ public final class SteeringSuite {
         }
     }
 
+    /** Measures the server-thread time of an agent's decisions (the program's tick, not path search). */
+    private static final class Timed implements Cognition.Action<Observatory.Agent> {
+        final Cognition.Action<Observatory.Agent> inner;
+        long nanos;
+        long calls;
+
+        Timed(Cognition.Action<Observatory.Agent> inner) {
+            this.inner = inner;
+        }
+
+        @Override public Cognition.Status tick(Observatory.Agent agent) {
+            long started = System.nanoTime();
+            var status = inner.tick(agent);
+            nanos += System.nanoTime() - started;
+            calls++;
+            return status;
+        }
+
+        @Override public void stop(Observatory.Agent agent) {
+            inner.stop(agent);
+        }
+
+        double micros() {
+            return calls == 0 ? 0 : nanos / 1_000.0 / calls;
+        }
+    }
+
     private static <T extends Mob> T creature(EntityType<T> type, BlockPos pos) {
         var mob = type.create(overworld);
         if (mob == null) throw new AssertionError("Could not create " + type);
@@ -1080,6 +1107,7 @@ public final class SteeringSuite {
         int chargeAfterAbandon;
         int evadesFinished;
         boolean chargeAbandoned;
+        Timed timed;
 
         AdaptiveBoss(BlockPos o) {
             super("adaptive-boss");
@@ -1163,10 +1191,11 @@ public final class SteeringSuite {
                     Tactics.learnedOption("flank", a -> 0.6, strike(o.offset(18, 0, 8), false), false),
                     Deliberation.Option.urgent("evade", a -> threatened ? 2.0 : Double.NaN, evade)),
                     new Deliberation.Settings(0.1, 20, 2, 1_200, 32));
-            agent = api.attach(boss, ID, new Observatory.Settings(2, 2, 32, false, false, false), a -> {
+            timed = new Timed(a -> {
                 mind.tick(a);
                 return Cognition.Status.RUNNING;
             });
+            agent = api.attach(boss, ID, new Observatory.Settings(2, 2, 32, false, false, false), timed);
             if (agent == null) throw new AssertionError("Could not attach the golem");
         }
 
@@ -1194,8 +1223,8 @@ public final class SteeringSuite {
             }
             report(hits >= 3 && chargeAttempts >= 1 && chargeAttempts <= 2 && chargeAfterAbandon == 0 && interrupted
                             && evadesFinished >= 1,
-                    "hits=%d chargeAttempts=%d afterAbandon=%d interrupted=%s evades=%d now=[%s] decisions=[%s]",
-                    hits, chargeAttempts, chargeAfterAbandon, interrupted, evadesFinished, mind.describe(now), story);
+                    "hits=%d chargeAttempts=%d afterAbandon=%d interrupted=%s evades=%d decisionMicros=%.1f now=[%s] decisions=[%s]",
+                    hits, chargeAttempts, chargeAfterAbandon, interrupted, evadesFinished, timed.micros(), mind.describe(now), story);
             return true;
         }
 
@@ -1231,6 +1260,7 @@ public final class SteeringSuite {
         BlockPos hiding;
         int refutations;
         long lastRefute = Long.MIN_VALUE / 2;
+        Timed timed;
         boolean sawFirst;
         boolean reachedLastKnown;
         boolean gaveUp;
@@ -1248,6 +1278,8 @@ public final class SteeringSuite {
         @Override void prepare() {
             overworld.setDayTime(6_000);
             arena(o, 30, 20, 4);
+            // Open to the sky, so daylight reaches the runtime's vision check.
+            fill(overworld, o.offset(-1, 5, -1), o.offset(31, 5, 21), Blocks.AIR.defaultBlockState());
             // A wall at x 16 from z 0 to 17 hides the east side from the west; the gap is at z 18 to 20.
             fill(overworld, o.offset(16, 0, 0), o.offset(16, 4, 17), Blocks.STONE.defaultBlockState());
         }
@@ -1262,7 +1294,7 @@ public final class SteeringSuite {
             var id = prey.getUUID();
             pursue = Tactics.pursue(a -> id, new Tactics.Pursuit(1.2, 2.0, 2.5));
             investigation = Tactics.investigate(Tactics.lead(a -> id), new Tactics.Search(1.0, 4, 4, 80, 1_200, 0.2));
-            agent = api.attach(wolf, ID, Observatory.Settings.TACTICAL, a -> {
+            timed = new Timed(a -> {
                 long now = a.now();
                 var estimate = a.evidence().estimate(id, now);
                 if (estimate != null && estimate.knowledge() == Evidence.Knowledge.OBSERVED) {
@@ -1298,6 +1330,7 @@ public final class SteeringSuite {
                 }
                 return Cognition.Status.RUNNING;
             });
+            agent = api.attach(wolf, ID, Observatory.Settings.TACTICAL, timed);
             if (agent == null) throw new AssertionError("Could not attach the wolf");
             agent.visionTargets(Pig.class, entity -> entity == prey);
         }
@@ -1359,9 +1392,9 @@ public final class SteeringSuite {
             }
             boolean blind = newestObservationWhileHidden == Long.MIN_VALUE && closestToHiding > 8 && estimateToHiding > 8;
             report(sawFirst && reachedLastKnown && refutations > 0 && gaveUp && blind && resumed && caught,
-                    "saw=%s lastKnown=%s refuted=%d gaveUp=%s blind=%s wolfToHiding=%.1f beliefToHiding=%.1f resumed=%s caught=%s visited=%d mode=%s",
+                    "saw=%s lastKnown=%s refuted=%d gaveUp=%s blind=%s wolfToHiding=%.1f beliefToHiding=%.1f resumed=%s caught=%s visited=%d mode=%s decisionMicros=%.1f",
                     sawFirst, reachedLastKnown, refutations, gaveUp, blind, closestToHiding, estimateToHiding, resumed, caught,
-                    investigation.visited(), mode);
+                    investigation.visited(), mode, timed.micros());
             return true;
         }
 
@@ -1401,6 +1434,8 @@ public final class SteeringSuite {
         int visitedClusters;
         int dangerClusters;
         long waitFrom = -1;
+        int places0;
+        Timed timed;
 
         SpatialRecall(BlockPos o) {
             super("spatial-memory");
@@ -1454,8 +1489,8 @@ public final class SteeringSuite {
                 }
                 return Cognition.Status.RUNNING;
             };
-            agent = api.attach(pig, ID, new Observatory.Settings(2, 2, 32, false, false, false),
-                    Tactics.wary(Tactics.trail(explore, 10, LIFETIME), 0.05, LIFETIME));
+            timed = new Timed(Tactics.wary(Tactics.trail(explore, 10, LIFETIME), 0.05, LIFETIME));
+            agent = api.attach(pig, ID, new Observatory.Settings(2, 2, 32, false, false, false), timed);
             if (agent == null) throw new AssertionError("Could not attach the pig");
             Tactics.avoidRemembered(agent);
             freshChoice = choose(agent, start);
@@ -1478,6 +1513,7 @@ public final class SteeringSuite {
                 var c = Vec3.atBottomCenterOf(start);
                 pig.teleportTo(c.x, c.y, c.z);
                 liveChoice = choose(agent, start);
+                places0 = agent.memory().size();
                 visitedClusters = agent.memory().clusters(SpatialMemory.Kind.VISITED, dimension, 6, now, 16, true).size();
                 dangerClusters = (int) agent.memory().clusters(SpatialMemory.Kind.DANGER, dimension, 6, now, 16, true).stream()
                         .filter(c2 -> c2.center().distSqr(places[0]) <= 25).count();
@@ -1492,8 +1528,9 @@ public final class SteeringSuite {
             report(order.size() == 3 && order.get(0) == 0 && !order.subList(1, 3).contains(0) && hurt > 0
                             && freshChoice == 0 && liveChoice != 0 && expiredChoice == 0 && visitedClusters >= 2
                             && dangerClusters >= 1,
-                    "order=%s hurt=%d fresh=%d live=%d expired=%d visitedClusters=%d dangerClusters=%d fadedAfter=%d",
-                    order, hurt, freshChoice, liveChoice, expiredChoice, visitedClusters, dangerClusters, now - waitFrom);
+                    "order=%s hurt=%d fresh=%d live=%d expired=%d visitedClusters=%d dangerClusters=%d memories=%d fadedAfter=%d decisionMicros=%.1f",
+                    order, hurt, freshChoice, liveChoice, expiredChoice, visitedClusters, dangerClusters, places0, now - waitFrom,
+                    timed.micros());
             return true;
         }
 

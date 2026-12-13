@@ -1299,7 +1299,7 @@ public final class Tactics {
      * {@code interval} ticks of decisions it remembers where it stands as {@link SpatialMemory.Kind#VISITED}
      * (source PERCEIVED) for {@code lifetime} ticks. {@link SpatialMemory#clusters} over VISITED then
      * shows the creature's own territory and usual paths, built only from where it has been.
-     * Nearby visits merge, so a creature that stays put uses one entry.
+     * A creature that stays put reinforces one entry; one that walks leaves a point every few blocks.
      */
     public static Cognition.Action<Observatory.Agent> trail(Cognition.Action<Observatory.Agent> objective, int interval,
                                                            int lifetime) {
@@ -1309,13 +1309,23 @@ public final class Tactics {
         }
         return new Cognition.Action<>() {
             private long next = Long.MIN_VALUE;
+            private BlockPos anchor;
+            private Object anchorDimension;
 
             @Override public Cognition.Status tick(Observatory.Agent agent) {
                 long now = agent.now();
                 if (now >= next) {
                     next = now + interval;
-                    agent.memory().remember(SpatialMemory.Kind.VISITED, agent.level().dimension(),
-                            agent.mob().blockPosition(), SpatialMemory.Source.PERCEIVED, 0.5, now, lifetime);
+                    // Stay on the last trail point while within its merge radius, so a walking creature
+                    // leaves a chain of points instead of dragging one entry along its path.
+                    var dimension = agent.level().dimension();
+                    var pos = agent.mob().blockPosition();
+                    if (anchor == null || dimension != anchorDimension || anchor.distManhattan(pos) > 2) {
+                        anchor = pos;
+                        anchorDimension = dimension;
+                    }
+                    agent.memory().remember(SpatialMemory.Kind.VISITED, dimension, anchor,
+                            SpatialMemory.Source.PERCEIVED, 0.5, now, lifetime);
                 }
                 return objective.tick(agent);
             }
