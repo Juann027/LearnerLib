@@ -215,6 +215,8 @@ class CognitionMemoryTest {
         assertNull(b.find(new BlockPos(18, 64, 1), new BlockPos(30, 64, 0), 1), "a route ending far from the goal is not used");
         assertNull(b.find(new BlockPos(18, 64, 1), new BlockPos(20, 64, 2), 1), "a trunk that barely helps is not used");
         assertNull(b.find(new BlockPos(5, 65, 2), nearGoal, 1), "the join must be on the start's level");
+        assertNotNull(b.find(new BlockPos(9, 64, 1), nearGoal, 1), "a second member may join the same route");
+        assertNull(b.find(new BlockPos(11, 64, 1), nearGoal, 1), "a third member does not join the same line");
         squad.routeSharing(Squad.RouteSharing.INDEPENDENT);
         assertNull(b.find(new BlockPos(0, 64, 1), new BlockPos(20, 64, 0), 1), "independent members share nothing");
     }

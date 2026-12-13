@@ -45,7 +45,8 @@ public final class Squad {
      * (the default) reuses a route that starts next to the member and ends on its exact goal.
      * {@code TRUNK_SHARED} is experimental: it also reuses the middle of a route that passes next to
      * the member and ends near its goal; the member walks that trunk, then searches the short rest
-     * alone. {@code INDEPENDENT} shares no routes. Every reused waypoint is revalidated against the
+     * alone; at most two members join one route this way. {@code INDEPENDENT} shares no routes. Every
+     * reused waypoint is revalidated against the
      * receiving body, which falls back to its own search when one fails.
      */
     public enum RouteSharing { INDEPENDENT, EXACT_SHARED, TRUNK_SHARED }
@@ -61,7 +62,8 @@ public final class Squad {
     private record Sighting(Evidence.Estimate estimate, UUID reporter, Vec3 from, long tick, int lifetime) {}
     private record Reservation(BlockPos pos, int radius, UUID owner, long until) {}
     private record Claim(UUID owner, long until) {}
-    private record Route(BlockPos start, BlockPos goal, List<BlockPos> nodes, long tick) {}
+    /** {@code trunkUses[0]} counts members that joined this route as a trunk. */
+    private record Route(BlockPos start, BlockPos goal, List<BlockPos> nodes, long tick, int[] trunkUses) {}
 
     private Settings settings;
     private final LinkedHashMap<UUID, Member> members = new LinkedHashMap<>();
@@ -73,6 +75,8 @@ public final class Squad {
     private RouteSharing routeSharing = RouteSharing.EXACT_SHARED;
     /** Blocks between a member and a route node it may join, and between a route's end and the member's goal. */
     static final int TRUNK_JOIN = 3, TRUNK_GOAL = 8, TRUNK_MIN = 4;
+    /** Members that may join one route as a trunk: more would walk one line in single file. */
+    static final int TRUNK_USES = 2;
 
     public Squad(Settings settings) {
         this.settings = Objects.requireNonNull(settings);
@@ -300,13 +304,19 @@ public final class Squad {
                 return null;
             }
             List<BlockPos> best = null;
+            Route source = null;
             for (var route : routes) {
+                if (route.trunkUses()[0] >= TRUNK_USES) {
+                    continue;
+                }
                 var trunk = trunk(route.nodes(), start, goal);
                 if (trunk != null && (best == null || trunk.size() > best.size())) {
                     best = trunk;
+                    source = route;
                 }
             }
             if (best != null) {
+                source.trunkUses()[0]++;
                 routesReused++;
                 trunksReused++;
             }
@@ -363,7 +373,7 @@ public final class Squad {
             if (routes.size() >= ROUTES) {
                 routes.removeFirst();
             }
-            routes.add(new Route(start.immutable(), goal.immutable(), List.copyOf(path), now));
+            routes.add(new Route(start.immutable(), goal.immutable(), List.copyOf(path), now, new int[1]));
             routesShared++;
         }
 
