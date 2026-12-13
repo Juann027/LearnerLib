@@ -94,6 +94,9 @@ public final class SteeringSuite {
         checks.add(new LearnDanger(spawnBase.offset(0, 0, 448)));
         checks.add(new LongTravel(spawnBase.offset(0, 0, 384)));
         checks.add(new SquadRing(spawnBase.offset(0, 0, 512)));
+        checks.add(new AdaptiveBoss(spawnBase.offset(0, 0, 576)));
+        checks.add(new Predator(spawnBase.offset(0, 0, 640)));
+        checks.add(new SpatialRecall(spawnBase.offset(0, 0, 704)));
     }
 
     @SubscribeEvent
@@ -1031,6 +1034,478 @@ public final class SteeringSuite {
             agents.forEach(Observatory.Agent::detach);
             pigs.forEach(Mob::discard);
             force(overworld, o.offset(-4, 0, -4), o.offset(24, 0, 24), false);
+        }
+    }
+
+    private static <T extends Mob> T creature(EntityType<T> type, BlockPos pos) {
+        var mob = type.create(overworld);
+        if (mob == null) throw new AssertionError("Could not create " + type);
+        mob.goalSelector.removeAllGoals(goal -> true);
+        mob.targetSelector.removeAllGoals(goal -> true);
+        mob.setPersistenceRequired();
+        var c = Vec3.atBottomCenterOf(pos);
+        mob.moveTo(c.x, c.y, c.z, -90, 0);
+        if (!overworld.addFreshEntity(mob)) throw new AssertionError("Could not spawn " + type);
+        return mob;
+    }
+
+    /** A flat stone arena: floor below y 0, interior x 0..w, z 0..d, y 0..h, closed by stone walls. */
+    private static void arena(BlockPos o, int w, int d, int h) {
+        force(overworld, o.offset(-4, 0, -4), o.offset(w + 4, 0, d + 4), true);
+        fill(overworld, o.offset(-1, -3, -1), o.offset(w + 1, h + 1, d + 1), Blocks.STONE.defaultBlockState());
+        fill(overworld, o, o.offset(w, h, d), Blocks.AIR.defaultBlockState());
+    }
+
+    /**
+     * Demo: adaptive boss. An iron golem (standing in for a boss) attacks a pinned target with two
+     * strategies: a direct charge from the west, which a glass screen makes fail, and a flank from the
+     * east, which works. Both go through {@link Tactics#learnedOption}, so failures lower the charge's
+     * score and, after two in a row, the deliberation sets it aside. Midway through an attack the check
+     * hurts the golem and marks a threat; an urgent evade option interrupts the attack, retreats, and
+     * the attack resumes with the strategy that works. The decisions are read back from
+     * {@link Deliberation#explain}.
+     */
+    private static final class AdaptiveBoss extends Check {
+        final BlockPos o;
+        Observatory api;
+        Mob boss;
+        Pig target;
+        Observatory.Agent agent;
+        Deliberation<Observatory.Agent> mind;
+        BlockPos pinned;
+        Vec3 threat;
+        boolean threatened;
+        int hits;
+        int chargeAttempts;
+        int chargeAfterAbandon;
+        int evadesFinished;
+        boolean chargeAbandoned;
+
+        AdaptiveBoss(BlockPos o) {
+            super("adaptive-boss");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            arena(o, 24, 16, 5);
+            // A glass screen two blocks west of the target: the charge stops behind it.
+            fill(overworld, o.offset(14, 0, 4), o.offset(14, 3, 12), Blocks.GLASS.defaultBlockState());
+        }
+
+        /** Walks to {@code approach}; succeeds if the target is then within reach and in sight. */
+        private Cognition.Action<Observatory.Agent> strike(BlockPos approach, boolean charge) {
+            return new Cognition.Action<>() {
+                long started = -1;
+                int windup;
+
+                @Override public Cognition.Status tick(Observatory.Agent a) {
+                    long now = a.now();
+                    if (started < 0) {
+                        started = now;
+                        windup = 0;
+                        if (charge) {
+                            chargeAttempts++;
+                            if (chargeAbandoned) chargeAfterAbandon++;
+                        }
+                    }
+                    var state = a.movement().moveTo(approach, RouteSearch.Mode.GROUND, 1.0);
+                    var aim = Vec3.atBottomCenterOf(pinned).add(0, 0.5, 0);
+                    boolean reach = boss.position().distanceTo(Vec3.atBottomCenterOf(pinned)) <= 2.6
+                            && Environment.visible(overworld, boss, aim);
+                    if (reach) {
+                        a.movement().stop();
+                        if (++windup >= 10) {
+                            hits++;
+                            started = -1;
+                            return Cognition.Status.SUCCESS;
+                        }
+                        return Cognition.Status.RUNNING;
+                    }
+                    if (state == Movement.State.ARRIVED || state == Movement.State.BLOCKED || now - started > 240) {
+                        a.movement().stop();
+                        started = -1;
+                        return Cognition.Status.FAILURE;
+                    }
+                    return Cognition.Status.RUNNING;
+                }
+
+                @Override public void stop(Observatory.Agent a) {
+                    started = -1;
+                    a.movement().stop();
+                }
+            };
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            pinned = o.offset(16, 0, 8);
+            target = pig(overworld, pinned);
+            target.setNoAi(true);
+            target.setInvulnerable(true);
+            boss = creature(EntityType.IRON_GOLEM, o.offset(4, 0, 8));
+            var retreat = Tactics.retreat(a -> threatened ? threat : null, 6, 1.2);
+            Cognition.Action<Observatory.Agent> evade = new Cognition.Action<>() {
+                @Override public Cognition.Status tick(Observatory.Agent a) {
+                    var status = retreat.tick(a);
+                    if (status != Cognition.Status.RUNNING) {
+                        threatened = false;
+                        evadesFinished++;
+                    }
+                    return status;
+                }
+
+                @Override public void stop(Observatory.Agent a) {
+                    retreat.stop(a);
+                }
+            };
+            mind = Tactics.deliberate(List.of(
+                    Tactics.learnedOption("charge", a -> 0.9, strike(o.offset(12, 0, 8), true), false),
+                    Tactics.learnedOption("flank", a -> 0.6, strike(o.offset(18, 0, 8), false), false),
+                    Deliberation.Option.urgent("evade", a -> threatened ? 2.0 : Double.NaN, evade)),
+                    new Deliberation.Settings(0.1, 20, 2, 1_200, 32));
+            agent = api.attach(boss, ID, new Observatory.Settings(2, 2, 32, false, false, false), a -> {
+                mind.tick(a);
+                return Cognition.Status.RUNNING;
+            });
+            if (agent == null) throw new AssertionError("Could not attach the golem");
+        }
+
+        @Override boolean tick() {
+            long now = agent.now();
+            if (!chargeAbandoned && mind.explain(now).abandoned().containsKey("charge")) {
+                chargeAbandoned = true;
+            }
+            // The threat comes while an attack is under way, after the first successful hit.
+            if (hits == 1 && threat == null && "flank".equals(mind.active())) {
+                threat = Vec3.atBottomCenterOf(pinned);
+                threatened = true;
+                boss.hurt(overworld.damageSources().generic(), 2.0f);
+            }
+            if (hits < 3 && ticks < 2_200) {
+                return false;
+            }
+            var explanation = mind.explain(now);
+            boolean interrupted = explanation.decisions().stream()
+                    .anyMatch(d -> "evade".equals(d.chosen()) && d.reason() == Deliberation.Reason.INTERRUPT);
+            var story = new StringBuilder();
+            for (var d : explanation.decisions()) {
+                if (story.length() > 0) story.append(' ');
+                story.append(d.chosen() == null ? d.previous() : d.chosen()).append(':').append(d.reason());
+            }
+            report(hits >= 3 && chargeAttempts >= 1 && chargeAttempts <= 2 && chargeAfterAbandon == 0 && interrupted
+                            && evadesFinished >= 1,
+                    "hits=%d chargeAttempts=%d afterAbandon=%d interrupted=%s evades=%d now=[%s] decisions=[%s]",
+                    hits, chargeAttempts, chargeAfterAbandon, interrupted, evadesFinished, mind.describe(now), story);
+            return true;
+        }
+
+        @Override void finish() {
+            if (agent != null) agent.detach();
+            if (boss != null) boss.discard();
+            if (target != null) target.discard();
+            force(overworld, o.offset(-4, 0, -4), o.offset(28, 0, 20), false);
+        }
+    }
+
+    /**
+     * Demo: intelligent predator without omniscience. A wolf sees a pig only through the runtime's own
+     * line-of-sight vision. The pig is chased, then slips behind a wall; the wolf investigates the last
+     * position it saw, weakens that lead with {@link Evidence#refute} at each place it looked without
+     * seeing the pig, and gives up once the lead is no longer reliable. The pig then makes a sound in
+     * the open; the wolf hears it, sees it again and catches it. While the pig is hidden the wolf gets no
+     * new observation and never heads for the hiding place.
+     */
+    private static final class Predator extends Check {
+        final BlockPos o;
+        Observatory api;
+        Mob wolf;
+        Pig prey;
+        Observatory.Agent agent;
+        Tactics.Investigation investigation;
+        Cognition.Action<Observatory.Agent> pursue;
+        String mode = "idle";
+        int phase;
+        long hiddenAt = -1;
+        long gaveUpAt = -1;
+        BlockPos lastSeen;
+        BlockPos hiding;
+        int refutations;
+        long lastRefute = Long.MIN_VALUE / 2;
+        boolean sawFirst;
+        boolean reachedLastKnown;
+        boolean gaveUp;
+        boolean resumed;
+        boolean caught;
+        long newestObservationWhileHidden = Long.MIN_VALUE;
+        double closestToHiding = Double.MAX_VALUE;
+        double estimateToHiding = Double.MAX_VALUE;
+
+        Predator(BlockPos o) {
+            super("predator");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            overworld.setDayTime(6_000);
+            arena(o, 30, 20, 4);
+            // A wall at x 16 from z 0 to 17 hides the east side from the west; the gap is at z 18 to 20.
+            fill(overworld, o.offset(16, 0, 0), o.offset(16, 4, 17), Blocks.STONE.defaultBlockState());
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            wolf = creature(EntityType.WOLF, o.offset(3, 0, 10));
+            prey = pig(overworld, o.offset(11, 0, 10));
+            prey.setNoAi(true);
+            prey.setInvulnerable(true);
+            hiding = o.offset(26, 0, 4);
+            var id = prey.getUUID();
+            pursue = Tactics.pursue(a -> id, new Tactics.Pursuit(1.2, 2.0, 2.5));
+            investigation = Tactics.investigate(Tactics.lead(a -> id), new Tactics.Search(1.0, 4, 4, 80, 1_200, 0.2));
+            agent = api.attach(wolf, ID, Observatory.Settings.TACTICAL, a -> {
+                long now = a.now();
+                var estimate = a.evidence().estimate(id, now);
+                if (estimate != null && estimate.knowledge() == Evidence.Knowledge.OBSERVED) {
+                    if (!"chase".equals(mode)) {
+                        investigation.stop(a);
+                        mode = "chase";
+                    }
+                    if (pursue.tick(a) == Cognition.Status.SUCCESS) {
+                        caught = gaveUp;
+                        a.movement().stop();
+                    }
+                    return Cognition.Status.RUNNING;
+                }
+                if (estimate == null && !"investigate".equals(mode)) {
+                    return Cognition.Status.RUNNING;
+                }
+                if ("chase".equals(mode)) {
+                    pursue.stop(a);
+                    mode = "investigate";
+                }
+                if (!"investigate".equals(mode)) {
+                    mode = "investigate";
+                }
+                // Looked here and saw nothing: the lead near this spot loses weight.
+                var here = a.mob().position();
+                if (estimate != null && estimate.position().distanceTo(here) <= 3 && now - lastRefute >= 20) {
+                    lastRefute = now;
+                    refutations += a.evidence().refute(id, here, 3, 0.4, now);
+                }
+                if (investigation.tick(a) == Cognition.Status.FAILURE) {
+                    mode = "gave-up";
+                    a.movement().stop();
+                }
+                return Cognition.Status.RUNNING;
+            });
+            if (agent == null) throw new AssertionError("Could not attach the wolf");
+            agent.visionTargets(Pig.class, entity -> entity == prey);
+        }
+
+        private void place(Pig pig, BlockPos pos) {
+            var c = Vec3.atBottomCenterOf(pos);
+            pig.teleportTo(c.x, c.y, c.z);
+            pig.setDeltaMovement(Vec3.ZERO);
+        }
+
+        @Override boolean tick() {
+            long now = agent.now();
+            var id = prey.getUUID();
+            var estimate = agent.evidence().estimate(id, now);
+            if (estimate != null && estimate.knowledge() == Evidence.Knowledge.OBSERVED && phase == 0) {
+                sawFirst = true;
+            }
+            if (phase == 0 && sawFirst && wolf.distanceTo(prey) < 5) {
+                // The pig slips away behind the wall.
+                lastSeen = prey.blockPosition();
+                place(prey, hiding);
+                hiddenAt = now;
+                phase = 1;
+            } else if (phase == 1) {
+                var newest = agent.evidence().last(id, now);
+                if (newest != null && newest.tick() > hiddenAt) {
+                    newestObservationWhileHidden = Math.max(newestObservationWhileHidden, newest.tick());
+                }
+                closestToHiding = Math.min(closestToHiding, wolf.position().distanceTo(Vec3.atBottomCenterOf(hiding)));
+                if (estimate != null) {
+                    estimateToHiding = Math.min(estimateToHiding, estimate.position().distanceTo(Vec3.atBottomCenterOf(hiding)));
+                }
+                if (wolf.position().distanceTo(Vec3.atBottomCenterOf(lastSeen)) <= 2.5) {
+                    reachedLastKnown = true;
+                }
+                if ("gave-up".equals(mode)) {
+                    gaveUp = true;
+                    gaveUpAt = now;
+                    phase = 2;
+                } else if (now - hiddenAt > 1_500) {
+                    phase = 9;
+                }
+            } else if (phase == 2 && now - gaveUpAt >= 20) {
+                // The pig shows up in the open on the wolf's side and makes a sound there.
+                var spot = o.offset(6, 0, 17);
+                place(prey, spot);
+                api.signal(overworld, id, Vec3.atBottomCenterOf(spot), Evidence.Sense.HEARING, 24);
+                phase = 3;
+            } else if (phase == 3) {
+                if (estimate != null && estimate.knowledge() == Evidence.Knowledge.OBSERVED) {
+                    resumed = true;
+                }
+                if (caught || ticks > 2_300) {
+                    phase = 9;
+                }
+            }
+            if (phase != 9 && ticks < 2_350) {
+                return false;
+            }
+            boolean blind = newestObservationWhileHidden == Long.MIN_VALUE && closestToHiding > 8 && estimateToHiding > 8;
+            report(sawFirst && reachedLastKnown && refutations > 0 && gaveUp && blind && resumed && caught,
+                    "saw=%s lastKnown=%s refuted=%d gaveUp=%s blind=%s wolfToHiding=%.1f beliefToHiding=%.1f resumed=%s caught=%s visited=%d mode=%s",
+                    sawFirst, reachedLastKnown, refutations, gaveUp, blind, closestToHiding, estimateToHiding, resumed, caught,
+                    investigation.visited(), mode);
+            return true;
+        }
+
+        @Override void finish() {
+            if (agent != null) agent.detach();
+            if (wolf != null) wolf.discard();
+            if (prey != null) prey.discard();
+            force(overworld, o.offset(-4, 0, -4), o.offset(34, 0, 24), false);
+        }
+    }
+
+    /**
+     * Demo: spatial memory changes decisions and then fades. A pig explores three places, choosing each
+     * time the one with the best score from its own memory: unvisited places first, remembered danger
+     * strongly avoided. It leaves a trail ({@link Tactics#trail}) and learns harm ({@link Tactics#wary});
+     * the first place hurts it. From the start point the fresh pig picks that place; with the memory
+     * live it picks another; once the memory has expired it picks the first place again. Clusters of
+     * VISITED and DANGER give its explored area and danger zone.
+     */
+    private static final class SpatialRecall extends Check {
+        static final int LIFETIME = 600;
+        final BlockPos o;
+        Observatory api;
+        Pig pig;
+        Observatory.Agent agent;
+        BlockPos start;
+        BlockPos[] places;
+        final List<Integer> order = new ArrayList<>();
+        int going = -1;
+        long arrivedAt = -1;
+        long sent = -1;
+        boolean exploring = true;
+        int hurt;
+        int freshChoice = -1;
+        int liveChoice = -1;
+        int expiredChoice = -1;
+        int visitedClusters;
+        int dangerClusters;
+        long waitFrom = -1;
+
+        SpatialRecall(BlockPos o) {
+            super("spatial-memory");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            arena(o, 24, 24, 4);
+        }
+
+        int choose(Observatory.Agent a, BlockPos from) {
+            var dimension = a.level().dimension();
+            long now = a.now();
+            int best = -1;
+            double bestScore = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < places.length; i++) {
+                var place = places[i];
+                double score = 1 - a.memory().near(SpatialMemory.Kind.VISITED, dimension, place, 4, now)
+                        - 2 * a.memory().near(SpatialMemory.Kind.DANGER, dimension, place, 4, now)
+                        - 0.01 * Math.sqrt(place.distSqr(from)) - 0.001 * i;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            start = o.offset(12, 0, 2);
+            places = new BlockPos[] {o.offset(4, 0, 12), o.offset(12, 0, 21), o.offset(20, 0, 12)};
+            pig = pig(overworld, start);
+            Cognition.Action<Observatory.Agent> explore = a -> {
+                if (!exploring) return Cognition.Status.RUNNING;
+                long now = a.now();
+                if (going < 0) {
+                    going = choose(a, a.mob().blockPosition());
+                    order.add(going);
+                    sent = now;
+                    arrivedAt = -1;
+                }
+                var state = a.movement().moveTo(places[going], RouteSearch.Mode.GROUND, 1.0);
+                boolean there = a.mob().position().distanceTo(Vec3.atBottomCenterOf(places[going])) <= 1.5
+                        || state == Movement.State.ARRIVED;
+                if (there && arrivedAt < 0) arrivedAt = now;
+                if ((arrivedAt >= 0 && now - arrivedAt >= 30) || now - sent > 500) {
+                    a.movement().stop();
+                    going = -1;
+                    if (order.size() >= 3) exploring = false;
+                }
+                return Cognition.Status.RUNNING;
+            };
+            agent = api.attach(pig, ID, new Observatory.Settings(2, 2, 32, false, false, false),
+                    Tactics.wary(Tactics.trail(explore, 10, LIFETIME), 0.05, LIFETIME));
+            if (agent == null) throw new AssertionError("Could not attach the pig");
+            Tactics.avoidRemembered(agent);
+            freshChoice = choose(agent, start);
+        }
+
+        @Override boolean tick() {
+            long now = agent.now();
+            var dimension = agent.level().dimension();
+            // The first place holds a hidden hazard.
+            if (pig.position().distanceTo(Vec3.atBottomCenterOf(places[0])) <= 2.5
+                    && pig.hurt(overworld.damageSources().generic(), 1.0f)) {
+                hurt++;
+                pig.setHealth(Math.max(pig.getHealth(), 4));
+            }
+            if (exploring) {
+                return ticks > 2_300 && fail("still exploring order=" + order);
+            }
+            if (waitFrom < 0) {
+                waitFrom = now;
+                var c = Vec3.atBottomCenterOf(start);
+                pig.teleportTo(c.x, c.y, c.z);
+                liveChoice = choose(agent, start);
+                visitedClusters = agent.memory().clusters(SpatialMemory.Kind.VISITED, dimension, 6, now, 16, true).size();
+                dangerClusters = (int) agent.memory().clusters(SpatialMemory.Kind.DANGER, dimension, 6, now, 16, true).stream()
+                        .filter(c2 -> c2.center().distSqr(places[0]) <= 25).count();
+                return false;
+            }
+            boolean faded = agent.memory().near(SpatialMemory.Kind.DANGER, dimension, places[0], 4, now) < 0.01
+                    && agent.memory().near(SpatialMemory.Kind.VISITED, dimension, places[0], 4, now) < 0.01;
+            if (!faded) {
+                return ticks > 2_300 && fail("memory did not fade");
+            }
+            expiredChoice = choose(agent, start);
+            report(order.size() == 3 && order.get(0) == 0 && !order.subList(1, 3).contains(0) && hurt > 0
+                            && freshChoice == 0 && liveChoice != 0 && expiredChoice == 0 && visitedClusters >= 2
+                            && dangerClusters >= 1,
+                    "order=%s hurt=%d fresh=%d live=%d expired=%d visitedClusters=%d dangerClusters=%d fadedAfter=%d",
+                    order, hurt, freshChoice, liveChoice, expiredChoice, visitedClusters, dangerClusters, now - waitFrom);
+            return true;
+        }
+
+        private boolean fail(String detail) {
+            report(false, "%s", detail);
+            return true;
+        }
+
+        @Override void finish() {
+            if (agent != null) agent.detach();
+            if (pig != null) pig.discard();
+            force(overworld, o.offset(-4, 0, -4), o.offset(28, 0, 28), false);
         }
     }
 }
