@@ -100,4 +100,21 @@ class RegionMapTest {
         assertTrue(diagonal.contains(ChunkPos.asLong(3, 3)));
         assertTrue(diagonal.size() < 9 * 9 / 2, "a diagonal band, not the whole rectangle: " + diagonal.size());
     }
+
+    @Test void innerWalkBendsThroughTheGapInsideOneChunk() {
+        var graph = built(walled(), TerrainModelTest.PIG).graph();
+        var from = new BlockPos(17, 64, 34);
+        var to = new BlockPos(23, 64, 34);
+        var walk = graph.inner(from, to, 8);
+        assertNotNull(walk);
+        assertEquals(to, walk.getLast());
+        assertTrue(walk.stream().anyMatch(p -> p.getZ() >= 40), "the walk goes round by the gap: " + walk);
+        var previous = from;
+        for (var point : walk) {
+            assertTrue(Math.abs(point.getX() - previous.getX()) + Math.abs(point.getZ() - previous.getZ()) <= 16,
+                    "legs stay short: " + walk);
+            previous = point;
+        }
+        assertNull(graph.inner(from, new BlockPos(40, 64, 34), 8), "another chunk is not an inner walk");
+    }
 }

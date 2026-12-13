@@ -987,6 +987,7 @@ public final class Tactics {
      * terrain is never assumed passable: the journey fails instead.
      */
     public static final class Journey implements Cognition.Action<Observatory.Agent> {
+        private static final int INNER_SPACING = 8;
         private final Function<Observatory.Agent, BlockPos> destination;
         private final RegionMap map;
         private final Travel settings;
@@ -995,6 +996,8 @@ public final class Tactics {
         private int index;
         private int replans;
         private BlockPos target;
+        private List<BlockPos> steps;
+        private int step;
         private Leg leg = Leg.IDLE;
         private String reason = "";
 
@@ -1023,6 +1026,7 @@ public final class Tactics {
                 plan = null;
                 replans = 0;
                 target = null;
+                steps = null;
             }
             var position = agent.mob().blockPosition();
             if (close(position, goal, 1.5)) {
@@ -1051,23 +1055,36 @@ public final class Tactics {
                 }
                 index = 0;
                 target = null;
+                steps = null;
             }
             leg = Leg.ROUTED;
             var cells = plan.waypoints();
             while (index < cells.size() - 1 && close(position, cells.get(index), 1.5)) {
                 index++;
+                steps = null;
             }
-            int chosen = index;
-            while (chosen + 1 < cells.size() && chosen - index < 2
-                    && horizontal(position, cells.get(chosen + 1)) <= settings.direct()) {
-                chosen++;
+            // Waypoints alternate: walk inside the current region to a crossing's exit (even index),
+            // step over the border (odd index), and finally reach the goal. Inside a region the walk
+            // follows the region's own cell path, so a bend around a wall becomes short local legs.
+            var next = cells.get(index);
+            if (index % 2 == 0 || index == cells.size() - 1) {
+                if (steps == null) {
+                    var walk = map.graph().inner(position, next, INNER_SPACING);
+                    steps = walk == null ? List.of() : walk;
+                    step = 0;
+                }
+                if (!steps.isEmpty()) {
+                    while (step < steps.size() - 1 && close(position, steps.get(step), 1.5)) {
+                        step++;
+                    }
+                    if (driver.state() == Movement.State.ARRIVED && steps.get(step).equals(target)
+                            && step < steps.size() - 1) {
+                        step++;
+                    }
+                    return follow(agent, steps.get(step), index);
+                }
             }
-            if (driver.state() == Movement.State.ARRIVED && target != null && target.equals(cells.get(chosen))
-                    && chosen < cells.size() - 1) {
-                index = chosen + 1;
-                chosen = index;
-            }
-            return follow(agent, cells.get(chosen), chosen);
+            return follow(agent, next, index);
         }
 
         private Cognition.Status follow(Observatory.Agent agent, BlockPos next, int waypoint) {
@@ -1082,6 +1099,7 @@ public final class Tactics {
                 }
                 plan = null;
                 target = null;
+                steps = null;
                 driver.stop();
                 return Cognition.Status.RUNNING;
             }
@@ -1104,6 +1122,7 @@ public final class Tactics {
             if (target != null) {
                 agent.movement().stop();
             }
+            steps = null;
             target = null;
         }
 

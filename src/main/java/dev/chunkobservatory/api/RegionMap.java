@@ -243,6 +243,8 @@ public final class RegionMap {
                 }
             }
         }
+        region.rise = rise;
+        region.drop = drop;
         region.centroids = new double[components * 3];
         for (int i = 0; i < components; i++) {
             double n = Math.max(1, sums[i * 4 + 3]);
@@ -286,6 +288,8 @@ public final class RegionMap {
         final int minY;
         final byte[] cells;
         final ArrayList<BlockPos[]> exits = new ArrayList<>();
+        int rise = 1;
+        int drop = 1;
         double[] centroids = new double[0];
 
         Region(long key, long builtAt, int minY, int height) {
@@ -413,6 +417,94 @@ public final class RegionMap {
                 int component = region.component(pos.above(dy));
                 if (component >= 0) {
                     return first + component;
+                }
+            }
+            return -1;
+        }
+
+        /**
+         * A walk inside one region from {@code from} to {@code to} over the cells of their shared
+         * component (since 2.3.0-dev): breadth-first over the region's own cell grid, then reduced to
+         * the turns and one point every {@code spacing} cells, ending with {@code to}. Gives the local
+         * driver short legs where the walk inside a chunk bends around walls. Null when the two lie in
+         * different regions or components.
+         */
+        public List<BlockPos> inner(BlockPos from, BlockPos to, int spacing) {
+            long key = ChunkPos.asLong(from.getX() >> 4, from.getZ() >> 4);
+            if (key != ChunkPos.asLong(to.getX() >> 4, to.getZ() >> 4) || spacing < 1) {
+                return null;
+            }
+            var region = byKey.get(key);
+            if (region == null) {
+                return null;
+            }
+            int start = cell(region, from), end = cell(region, to);
+            if (start < 0 || end < 0 || region.cells[start] != region.cells[end]) {
+                return null;
+            }
+            byte component = region.cells[start];
+            int height = region.cells.length >> 8;
+            int[] parent = new int[region.cells.length];
+            Arrays.fill(parent, -1);
+            int[] queue = new int[region.cells.length];
+            int head = 0, tail = 0;
+            queue[tail++] = start;
+            parent[start] = start;
+            while (head < tail && parent[end] < 0) {
+                int current = queue[head++];
+                int cx = current & 15, cz = (current >> 4) & 15, cy = current >> 8;
+                for (int d = 0; d < 4; d++) {
+                    int nx = cx + DX[d], nz = cz + DZ[d];
+                    if (nx < 0 || nx > 15 || nz < 0 || nz > 15) {
+                        continue;
+                    }
+                    for (int dy = region.rise; dy >= -region.drop; dy--) {
+                        int ny = cy + dy;
+                        if (ny < 0 || ny >= height) {
+                            continue;
+                        }
+                        int next = Region.index(nx, ny, nz);
+                        if (region.cells[next] == component && parent[next] < 0) {
+                            parent[next] = current;
+                            queue[tail++] = next;
+                        }
+                    }
+                }
+            }
+            if (parent[end] < 0) {
+                return null;
+            }
+            var reversed = new ArrayList<Integer>();
+            for (int at = end; at != start; at = parent[at]) {
+                reversed.add(at);
+            }
+            java.util.Collections.reverse(reversed);
+            int x0 = ChunkPos.getX(key) << 4, z0 = ChunkPos.getZ(key) << 4;
+            var points = new ArrayList<BlockPos>();
+            int previous = start, since = 0;
+            for (int i = 0; i < reversed.size() - 1; i++) {
+                int here = reversed.get(i), next = reversed.get(i + 1);
+                since++;
+                boolean turns = ((here & 15) - (previous & 15)) != ((next & 15) - (here & 15))
+                        || (((here >> 4) & 15) - ((previous >> 4) & 15)) != (((next >> 4) & 15) - ((here >> 4) & 15));
+                if (turns || since >= spacing) {
+                    points.add(new BlockPos(x0 + (here & 15), region.minY + (here >> 8), z0 + ((here >> 4) & 15)));
+                    since = 0;
+                }
+                previous = here;
+            }
+            points.add(to.immutable());
+            return points;
+        }
+
+        private static int cell(Region region, BlockPos pos) {
+            for (int dy : new int[] {0, -1, 1}) {
+                int ly = pos.getY() + dy - region.minY;
+                if (ly >= 0 && ly * 256 < region.cells.length) {
+                    int index = Region.index(pos.getX() & 15, ly, pos.getZ() & 15);
+                    if (region.cells[index] >= 0) {
+                        return index;
+                    }
                 }
             }
             return -1;
