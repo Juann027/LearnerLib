@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Opt-in coordination board for agents of one group in one dimension (since 2.2.0).
  *
- * <p>Every structure is bounded: at most 16 sightings, 32 reservations, 8 roles and 8 shared routes
- * are retained, and each call scans only those. A member receives a sighting only while it is
+ * <p>Every structure is bounded: at most 16 sightings, 32 reservations, 8 roles, 8 shared routes,
+ * 16 calls for help and one rally point are retained, and each call scans only those. A member receives a sighting only while it is
  * within the board's range of the member that reported it, so information does not travel across
  * the world for free. Entries expire. Nothing here touches the world, and boards are confined to
  * the owning server thread. Obtain a member handle with {@link Observatory.Agent#squad}.
@@ -49,16 +49,22 @@ public final class Squad {
     public enum RouteSharing { INDEPENDENT, EXACT_SHARED }
 
     /** Message counters, to verify that coordination stays bounded. */
+    /** A member's call for help as another member sees it (since 2.3.0-dev). */
+    public record Call(UUID from, Vec3 where, UUID threat, double urgency, long tick) {}
+
     public record Traffic(long shared, long delivered, long reservations, long conflicts, long routesShared, long routesReused) {}
 
     static final int SIGHTINGS = 16;
     static final int RESERVATIONS = 32;
     static final int ROLES = 8;
     static final int ROUTES = 8;
+    static final int DISTRESS = 16;
 
     private record Sighting(Evidence.Estimate estimate, UUID reporter, Vec3 from, long tick, int lifetime) {}
     private record Reservation(BlockPos pos, int radius, UUID owner, long until) {}
-    private record Claim(UUID owner, long until) {}
+    private record Claim(UUID owner, long until, int slot) {}
+    private record Rally(BlockPos pos, long until) {}
+    private record Distress(UUID from, Vec3 where, UUID threat, double severity, long tick, int lifetime) {}
     private record Route(BlockPos start, BlockPos goal, List<BlockPos> nodes, long tick) {}
 
     private Settings settings;
@@ -67,6 +73,8 @@ public final class Squad {
     private final ArrayList<Reservation> reservations = new ArrayList<>();
     private final HashMap<String, ArrayList<Claim>> roles = new HashMap<>();
     private final ArrayList<Route> routes = new ArrayList<>();
+    private final ArrayList<Distress> distress = new ArrayList<>();
+    private Rally rally;
     private long shared, delivered, reserved, conflicts, routesShared, routesReused;
     private RouteSharing routeSharing = RouteSharing.EXACT_SHARED;
 
@@ -126,6 +134,10 @@ public final class Squad {
         roles.values().forEach(list -> list.removeIf(claim -> now >= claim.until()));
         roles.values().removeIf(List::isEmpty);
         routes.removeIf(route -> now - route.tick() > 200);
+        distress.removeIf(item -> now - item.tick() >= item.lifetime() || now < item.tick());
+        if (rally != null && now >= rally.until()) {
+            rally = null;
+        }
     }
 
     /** A member's view of the board. Calls are ignored once the member has left. */
@@ -250,6 +262,12 @@ public final class Squad {
                 claims = new ArrayList<>();
                 roles.put(role, claims);
             }
+            int previous = -1;
+            for (var claim : claims) {
+                if (claim.owner().equals(id)) {
+                    previous = claim.slot();
+                }
+            }
             claims.removeIf(claim -> claim.owner().equals(id));
             if (claims.size() >= max) {
                 if (claims.isEmpty()) {
@@ -257,8 +275,120 @@ public final class Squad {
                 }
                 return false;
             }
-            claims.add(new Claim(id, now + ticks));
+            int slot = previous >= 0 && previous < max && claims.stream().noneMatch(c -> c.slot() == previous) ? previous : -1;
+            for (int candidate = 0; slot < 0 && candidate < max; candidate++) {
+                int taken = candidate;
+                if (claims.stream().noneMatch(c -> c.slot() == taken)) {
+                    slot = candidate;
+                }
+            }
+            claims.add(new Claim(id, now + ticks, slot));
             return true;
+        }
+
+        /**
+         * This member's slot in a role, from 0 to the role's maximum minus one, or -1 without a claim
+         * (since 2.3.0-dev). A member keeps its slot when it renews the claim, so positions derived from
+         * slots, such as {@link Tactics#ringPoint}, stay stable; a freed slot goes to the next claimant.
+         */
+        public int slot(String role, long now) {
+            expire(now);
+            var claims = roles.get(role);
+            if (claims != null) {
+                for (var claim : claims) {
+                    if (claim.owner().equals(id)) {
+                        return claim.slot();
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /**
+         * The squad's leader (since 2.3.0-dev): the longest-serving active member. When it leaves, the
+         * next one takes over at once, so leadership needs no messages and no election.
+         */
+        public UUID leader() {
+            return members.isEmpty() ? null : members.firstEntry().getKey();
+        }
+
+        public boolean isLeader() {
+            return active && id.equals(leader());
+        }
+
+        /** The leader's current position, or null. */
+        public Vec3 leaderPosition() {
+            var first = members.isEmpty() ? null : members.firstEntry().getValue();
+            return first == null ? null : first.position.get();
+        }
+
+        /**
+         * Sets the squad's rally point for some ticks (since 2.3.0-dev). Only the leader may set it, so
+         * members never receive conflicting orders; null clears it, and so does the leader leaving.
+         * Requires {@link Sharing#FULL}.
+         */
+        public boolean rally(BlockPos pos, long now, int ticks) {
+            if (!isLeader() || settings.sharing() != Sharing.FULL || ticks < 1 || ticks > 6_000) {
+                return false;
+            }
+            rally = pos == null ? null : new Rally(pos.immutable(), now + ticks);
+            return true;
+        }
+
+        /** The current rally point, or null. */
+        public BlockPos rally(long now) {
+            if (!active || settings.sharing() != Sharing.FULL) {
+                return null;
+            }
+            expire(now);
+            return rally == null ? null : rally.pos();
+        }
+
+        /**
+         * Calls for help (since 2.3.0-dev): this member is in trouble at {@code where}, optionally from a
+         * known threat, with a severity in (0, 1]. A member keeps one call, its newest; the board keeps
+         * at most 16. Requires {@link Sharing#FULL}.
+         */
+        public void distress(Vec3 where, UUID threat, double severity, long now, int lifetime) {
+            Objects.requireNonNull(where);
+            if (!active || settings.sharing() != Sharing.FULL || !Double.isFinite(severity) || severity <= 0
+                    || severity > 1 || lifetime < 1 || lifetime > 1_200) {
+                return;
+            }
+            expire(now);
+            distress.removeIf(item -> item.from().equals(id));
+            if (distress.size() >= DISTRESS) {
+                distress.removeFirst();
+            }
+            distress.add(new Distress(id, where, threat, severity, now, lifetime));
+        }
+
+        /** Withdraws this member's call for help. */
+        public void calm() {
+            distress.removeIf(item -> item.from().equals(id));
+        }
+
+        /**
+         * Other members' calls within the board's range of this member, most urgent first (severity
+         * times the call's remaining fraction of its lifetime) (since 2.3.0-dev).
+         */
+        public List<Call> calls(long now) {
+            if (!active || settings.sharing() != Sharing.FULL) {
+                return List.of();
+            }
+            expire(now);
+            var here = position.get();
+            double range = settings.range() * (double) settings.range();
+            var result = new ArrayList<Call>();
+            for (var item : distress) {
+                if (item.from().equals(id) || item.where().distanceToSqr(here) > range) {
+                    continue;
+                }
+                double urgency = item.severity() * (1 - (now - item.tick()) / (double) item.lifetime());
+                result.add(new Call(item.from(), item.where(), item.threat(), urgency, item.tick()));
+            }
+            result.sort((a, b) -> Double.compare(b.urgency(), a.urgency()));
+            return result;
         }
 
         public boolean holds(String role, long now) {
@@ -311,8 +441,13 @@ public final class Squad {
             }
             active = false;
             release();
+            calm();
             roles.values().forEach(list -> list.removeIf(claim -> claim.owner().equals(id)));
+            boolean leading = id.equals(leader());
             members.remove(id);
+            if (leading) {
+                rally = null;
+            }
         }
     }
 }
