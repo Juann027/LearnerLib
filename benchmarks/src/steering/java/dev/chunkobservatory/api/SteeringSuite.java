@@ -92,6 +92,7 @@ public final class SteeringSuite {
         checks.add(new FluidFloat(spawnBase.offset(0, 0, 192)));
         checks.add(new WallClimb(spawnBase.offset(0, 0, 256)));
         checks.add(new LearnDanger(spawnBase.offset(0, 0, 448)));
+        checks.add(new LongTravel(spawnBase.offset(0, 0, 384)));
     }
 
     @SubscribeEvent
@@ -830,6 +831,97 @@ public final class SteeringSuite {
                 if (pigs[i] != null) pigs[i].discard();
                 force(overworld, origins[i].offset(-6, 0, -4), origins[i].offset(22, 0, 14), false);
             }
+        }
+    }
+
+    /**
+     * A goal 83 blocks away behind a wall with one gap: a plain driver refuses it (out of range), a
+     * journey over a region map plans across chunks, detours through the gap and arrives.
+     */
+    private static final class LongTravel extends Check {
+        final BlockPos o;
+        Observatory api;
+        Mob traveller;
+        Mob plain;
+        Observatory.Agent travelling;
+        Observatory.Agent direct;
+        Tactics.Journey journey;
+        RegionMap map;
+        Movement.Failure plainFailure = Movement.Failure.NONE;
+        double reachedX = Double.NaN;
+        final StringBuilder log = new StringBuilder();
+        String firstPlan;
+
+        LongTravel(BlockPos o) {
+            super("long-travel");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            force(overworld, o.offset(-8, 0, -8), o.offset(100, 0, 48), true);
+            fill(overworld, o.offset(-2, -2, -2), o.offset(92, -1, 40), Blocks.STONE.defaultBlockState());
+            fill(overworld, o.offset(-2, 0, -2), o.offset(92, 6, 40), Blocks.AIR.defaultBlockState());
+            fill(overworld, o.offset(45, 0, -2), o.offset(45, 2, 27), Blocks.STONE.defaultBlockState());
+            fill(overworld, o.offset(45, 0, 31), o.offset(45, 2, 40), Blocks.STONE.defaultBlockState());
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            traveller = pig(overworld, o.offset(2, 0, 4));
+            plain = pig(overworld, o.offset(2, 0, 10));
+            var goal = o.offset(85, 0, 4);
+            map = new RegionMap(NavigationProfile.of(traveller), o.getY() - 6, o.getY() + 6, RegionMap.Settings.DEFAULT);
+            journey = Tactics.travel(agent -> goal, map, Tactics.Travel.DEFAULT);
+            travelling = api.attach(traveller, ID, Observatory.Settings.STANDARD, journey);
+            direct = api.attach(plain, ID, Observatory.Settings.STANDARD, new Cognition.Action<>() {
+                boolean sent;
+                @Override public Cognition.Status tick(Observatory.Agent a) {
+                    if (!sent) {
+                        sent = true;
+                        a.movement().moveTo(o.offset(85, 0, 10), RouteSearch.Mode.GROUND, 1.0);
+                    }
+                    if (a.movement().failure() != Movement.Failure.NONE) {
+                        plainFailure = a.movement().failure();
+                    }
+                    return Cognition.Status.RUNNING;
+                }
+            });
+            if (travelling == null || direct == null) throw new AssertionError("Could not attach the travellers");
+        }
+
+        @Override boolean tick() {
+            var at = traveller.blockPosition();
+            if (firstPlan == null && !journey.waypoints().isEmpty()) {
+                var sb = new StringBuilder();
+                for (var w : journey.waypoints()) sb.append(' ').append(rel(w));
+                firstPlan = sb.toString();
+            }
+            var driver = travelling.movement();
+            if (driver.state() == Movement.State.BLOCKED && journey.target() != null && log.length() < 400) {
+                String entry = " [" + rel(at) + "->" + rel(journey.target()) + ":" + driver.failure() + "]";
+                if (log.indexOf(entry) < 0) log.append(entry);
+            }
+            boolean arrived = journey.leg() == Tactics.Leg.ARRIVED
+                    || (Math.abs(at.getX() - o.getX() - 85) <= 2 && Math.abs(at.getZ() - o.getZ() - 4) <= 2);
+            if (!arrived && ticks < 2_400 && journey.leg() != Tactics.Leg.FAILED) return false;
+            report(arrived && plainFailure == Movement.Failure.OUT_OF_RANGE,
+                    "arrived=%s ticks=%d leg=%s reason='%s' replans=%d regions=%d builds=%d buildMs=%.2f "
+                            + "waypoints=%d at=%d/%d plainFailure=%s plan=%s blocked=%s",
+                    arrived, ticks, journey.leg(), journey.reason(), journey.replans(), map.regions(), map.builds(),
+                    map.buildNanos() / 1e6, journey.waypoints().size(), at.getX() - o.getX(), at.getZ() - o.getZ(),
+                    plainFailure, firstPlan, log);
+            return true;
+        }
+
+        private String rel(BlockPos p) {
+            return (p.getX() - o.getX()) + "/" + (p.getY() - o.getY()) + "/" + (p.getZ() - o.getZ());
+        }
+
+        @Override void finish() {
+            travelling.detach();
+            direct.detach();
+            traveller.discard();
+            plain.discard();
         }
     }
 }
