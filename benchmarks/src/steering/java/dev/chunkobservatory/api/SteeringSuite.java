@@ -97,6 +97,7 @@ public final class SteeringSuite {
         checks.add(new AdaptiveBoss(spawnBase.offset(0, 0, 576)));
         checks.add(new Predator(spawnBase.offset(0, 0, 640)));
         checks.add(new SpatialRecall(spawnBase.offset(0, 0, 704)));
+        checks.add(new Integrated(spawnBase.offset(0, 0, 768)));
     }
 
     @SubscribeEvent
@@ -1543,6 +1544,154 @@ public final class SteeringSuite {
             if (agent != null) agent.detach();
             if (pig != null) pig.discard();
             force(overworld, o.offset(-4, 0, -4), o.offset(28, 0, 28), false);
+        }
+    }
+
+    /**
+     * Integrated validation: every 2.3 feature on the same agents. Two spiders with a climbing profile
+     * share a squad, each runs a deliberation (travel through a region map that knows climbing, plus an
+     * urgent hold) wrapped in harm learning and a trail, with remembered danger as a route penalty. A
+     * closed four-block wall splits the arena, so only climbing crosses it, and the goal is beyond the
+     * driver's local range, so only the hierarchical plan reaches it. Midway the check raises an alarm;
+     * each spider holds, then resumes its journey. A pig with the same journey over a map for its own
+     * (non-climbing) body must find no route.
+     */
+    private static final class Integrated extends Check {
+        static final ResourceLocation PACK = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "demo_pack");
+        final BlockPos o;
+        Observatory api;
+        final Mob[] spiders = new Mob[2];
+        final Observatory.Agent[] agents = new Observatory.Agent[2];
+        final Tactics.Journey[] journeys = new Tactics.Journey[2];
+        final List<Deliberation<Observatory.Agent>> minds = new ArrayList<>();
+        final boolean[] alarm = new boolean[2];
+        final int[] holds = new int[2];
+        final int[] slots = {-1, -1};
+        final boolean[] arrived = new boolean[2];
+        final double[] maxY = new double[2];
+        final Timed[] timed = new Timed[2];
+        Pig walker;
+        Observatory.Agent walking;
+        Tactics.Journey walkerJourney;
+        RegionMap map;
+        RegionMap walkerMap;
+        BlockPos goal;
+        int hurt;
+        boolean alarmed;
+
+        Integrated(BlockPos o) {
+            super("integrated");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            arena(o, 66, 16, 6);
+            fill(overworld, o.offset(30, 0, 0), o.offset(30, 3, 16), Blocks.STONE.defaultBlockState());
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            goal = o.offset(62, 0, 8);
+            var climbing = NavigationProfile.Climbing.of(6).withDescent(6);
+            for (int i = 0; i < 2; i++) {
+                final int index = i;
+                spiders[i] = creature(EntityType.SPIDER, o.offset(2, 0, 4 + 8 * i));
+                var profile = NavigationProfile.of(spiders[i]).withClimbing(climbing);
+                if (map == null) {
+                    map = new RegionMap(profile, o.getY() - 6, o.getY() + 6, RegionMap.Settings.DEFAULT);
+                }
+                journeys[i] = Tactics.travel(a -> goal, map, Tactics.Travel.DEFAULT);
+                Cognition.Action<Observatory.Agent> hold = new Cognition.Action<>() {
+                    int waited;
+                    @Override public Cognition.Status tick(Observatory.Agent a) {
+                        a.movement().stop();
+                        if (++waited >= 20) {
+                            waited = 0;
+                            alarm[index] = false;
+                            holds[index]++;
+                            return Cognition.Status.SUCCESS;
+                        }
+                        return Cognition.Status.RUNNING;
+                    }
+                };
+                var mind = Tactics.deliberate(List.of(
+                        Tactics.learnedOption("travel", a -> 0.8, journeys[i], false),
+                        Deliberation.Option.urgent("hold", a -> alarm[index] ? 2.0 : Double.NaN, hold)),
+                        Deliberation.Settings.DEFAULT);
+                minds.add(mind);
+                Cognition.Action<Observatory.Agent> squadded = a -> {
+                    var member = a.squad(PACK);
+                    if (slots[index] < 0 && member != null && member.claim("pack", 2, a.now(), 1_200)) {
+                        slots[index] = member.slot("pack", a.now());
+                    }
+                    mind.tick(a);
+                    return Cognition.Status.RUNNING;
+                };
+                timed[i] = new Timed(Tactics.wary(Tactics.trail(squadded, 10, 2_400), 0.05, 2_400));
+                agents[i] = api.attach(spiders[i], ID, new Observatory.Settings(2, 2, 32, false, false, false), timed[i]);
+                if (agents[i] == null) throw new AssertionError("Could not attach spider " + i);
+                agents[i].movement().profile(profile);
+                Tactics.avoidRemembered(agents[i]);
+            }
+            walker = pig(overworld, o.offset(2, 0, 8));
+            walkerMap = new RegionMap(NavigationProfile.of(walker), o.getY() - 6, o.getY() + 6, RegionMap.Settings.DEFAULT);
+            walkerJourney = Tactics.travel(a -> goal, walkerMap, Tactics.Travel.DEFAULT);
+            walking = api.attach(walker, ID, Observatory.Settings.STANDARD, walkerJourney);
+            if (walking == null) throw new AssertionError("Could not attach the pig");
+        }
+
+        @Override boolean tick() {
+            for (int i = 0; i < 2; i++) {
+                var spider = spiders[i];
+                maxY[i] = Math.max(maxY[i], spider.getY() - o.getY());
+                double x = spider.getX() - o.getX();
+                // A hidden hazard on the near side of the wall.
+                if (x >= 10 && x < 13 && spider.hurt(overworld.damageSources().generic(), 1.0f)) {
+                    hurt++;
+                    spider.setHealth(Math.max(spider.getHealth(), 8));
+                }
+                if (spider.position().distanceTo(Vec3.atBottomCenterOf(goal)) <= 2.5) {
+                    arrived[i] = true;
+                }
+            }
+            // The alarm sounds once, while both are still on the way.
+            if (!alarmed && ticks >= 120) {
+                alarmed = true;
+                alarm[0] = true;
+                alarm[1] = true;
+            }
+            boolean done = arrived[0] && arrived[1] && walkerJourney.leg() == Tactics.Leg.FAILED;
+            if (!done && ticks < 2_350) return false;
+            long now = agents[0].now();
+            var dimension = overworld.dimension();
+            int interrupts = 0;
+            for (var mind : minds) {
+                interrupts += (int) mind.explain(now).decisions().stream()
+                        .filter(d -> "hold".equals(d.chosen()) && d.reason() == Deliberation.Reason.INTERRUPT).count();
+            }
+            int visited = agents[0].memory().recall(SpatialMemory.Kind.VISITED, dimension, now).size();
+            int danger = agents[0].memory().recall(SpatialMemory.Kind.DANGER, dimension, now).size()
+                    + agents[1].memory().recall(SpatialMemory.Kind.DANGER, dimension, now).size();
+            report(arrived[0] && arrived[1] && interrupts >= 1 && holds[0] >= 1 && holds[1] >= 1 && slots[0] >= 0
+                            && slots[1] >= 0 && slots[0] != slots[1] && visited >= 5 && maxY[0] >= 3.9
+                            && walkerJourney.leg() == Tactics.Leg.FAILED,
+                    "arrived=%s/%s ticks=%d interrupts=%d holds=%d/%d slots=%d/%d maxY=%.1f/%.1f visited=%d danger=%d hurt=%d "
+                            + "legs=%s/%s replans=%d/%d regions=%d buildMs=%.2f deferred=%d memoryKB=%.0f walker=%s '%s' decisionMicros=%.1f/%.1f",
+                    arrived[0], arrived[1], ticks, interrupts, holds[0], holds[1], slots[0], slots[1], maxY[0], maxY[1],
+                    visited, danger, hurt, journeys[0].leg(), journeys[1].leg(), journeys[0].replans(), journeys[1].replans(),
+                    map.regions(), map.buildNanos() / 1e6, map.deferred(), map.memoryEstimate() / 1024.0,
+                    walkerJourney.leg(), walkerJourney.reason(), timed[0].micros(), timed[1].micros());
+            return true;
+        }
+
+        @Override void finish() {
+            for (int i = 0; i < 2; i++) {
+                if (agents[i] != null) agents[i].detach();
+                if (spiders[i] != null) spiders[i].discard();
+            }
+            if (walking != null) walking.detach();
+            if (walker != null) walker.discard();
+            force(overworld, o.offset(-4, 0, -4), o.offset(70, 0, 20), false);
         }
     }
 }
