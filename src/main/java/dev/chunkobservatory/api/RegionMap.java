@@ -186,8 +186,8 @@ public final class RegionMap {
         var queue = new ArrayDeque<Integer>();
         double[] sums = new double[MAX_COMPONENTS * 4];
         int components = 0;
-        int rise = Math.max(1, model.climb);
-        int drop = Math.max(1, model.descent);
+        int rise = 1; // climbing profiles (PR 8) widen this to their climb height once both are merged
+        int drop = Math.max(1, model.maxDrop);
         var a = new BlockPos.MutableBlockPos();
         var b = new BlockPos.MutableBlockPos();
         for (int start = 0; start < region.cells.length; start++) {
