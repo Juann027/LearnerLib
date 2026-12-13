@@ -29,7 +29,7 @@ METRICS = [
     ("decisions", "Decisions"), ("late_serves", "Late serves"), ("deferred_ticks", "Backlogged ticks"),
     ("dec_p10", "Decisions p10/agent"), ("starved", "Agents without decision"),
     ("arrive_p50", "Arrival ticks p50"), ("arrive_p95", "Arrival ticks p95"),
-    ("waiting_mean", "Due agents left per tick"), ("oldest_wait", "Longest wait ticks"), ("retained_mb", "Retained heap MB"), ("serve_limit_mean", "Serve limit per tick"),
+    ("waiting_mean", "Due agents left per tick"), ("oldest_wait", "Longest wait ticks"), ("retained_mb", "Retained heap MB"), ("serve_limit_mean", "Serve limit per tick"), ("wall_walking", "Wall: walking"), ("wall_waiting", "Wall: waiting"), ("wall_planning", "Wall: planning"), ("wall_done", "Wall: done"), ("wall_blocked", "Wall: blocked"), ("crowded_pct", "Pigs overlapping %"), ("stuck", "Stuck agents"), ("overlap_walking_pct", "Overlap: walking %"), ("overlap_standing_pct", "Overlap: standing %"), ("overlap_into_standing_pct", "Walking overlaps into a standing pig %"), ("overlap_same_group_pct", "Overlaps within one converge group %"), ("route_timeouts", "Waypoint timeouts"), ("route_invalidated", "Routes found blocked"), ("route_repairs", "Local repairs"), ("cardinal_retries", "Cardinal retries"),
 ]
 
 

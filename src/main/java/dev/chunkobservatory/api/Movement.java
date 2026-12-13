@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.BlockGetter;
@@ -65,6 +66,12 @@ public final class Movement {
                            long failed) {}
 
     private static long totalSearches, totalSlices, totalPolled, totalFound, totalFailed, totalSteered;
+    /**
+     * Why active routes were dropped, for benchmarks (read reflectively; not API): a waypoint that
+     * timed out, a route that revalidation found blocked, local repairs started, and the cardinal
+     * retry after a search hit its node limit.
+     */
+    private static long totalTimeouts, totalInvalidated, totalRepairs, totalCardinalRetries;
 
     /** Longest gap, in ticks, over which {@link Driver#steer} reuses a validated waypoint target. */
     public static final int STEER_TICKS = 4;
@@ -90,6 +97,11 @@ public final class Movement {
     public static final class Driver {
         private static final int SEARCH_LIMIT = 384;
         private static final int REPAIR_LIMIT = 160;
+        /** Squared distance at which a turning waypoint counts as reached when its corner is not clear. */
+        private static final double TURN_REACH = 0.09;
+        /** Distance a mob must close on its waypoint to count as progress, and ticks without it that count as stalled. */
+        private static final double PROGRESS = 0.05;
+        private static final int STALL_TICKS = 6;
         private static final int REPAIR_HORIZON = 12;
         private static final int REPAIR_MARGIN = 3;
         private final Mob mob;
@@ -113,6 +125,9 @@ public final class Movement {
         private int age;
         private boolean shortcut;
         private int waypointTimeout = 12;
+        /** Closest distance to the current waypoint so far, and the age at which it last shrank. */
+        private double closest;
+        private int progressAge;
         private long nextPlan;
         private long nextLookahead;
         // Last waypoint target validated by follow() and the tick it was validated, for steer().
@@ -219,6 +234,12 @@ public final class Movement {
 
         /** During active routes the runtime schedules this separately from decision cadence. Each work unit is at most one search pop. */
         public State advance(ServerLevel level, int work) {
+            if (goal != null && mode == RouteSearch.Mode.GROUND && keepsAfloat(mob)) {
+                // A walking body that stepped or was pushed into deep fluid keeps its head up, as
+                // vanilla FloatGoal does, also once arrived or blocked. Sunk to the floor of a pool,
+                // its feet are a full block below the bank, no route starts there and it drowns.
+                mob.getJumpControl().jump();
+            }
             if (goal == null || state == State.ARRIVED) {
                 return state;
             }
@@ -314,6 +335,7 @@ public final class Movement {
             if (result == RouteSearch.Status.LIMIT && tail == null && mode == RouteSearch.Mode.GROUND && !cardinalRetry) {
                 expansions += search.expanded();
                 cardinalRetry = true;
+                totalCardinalRetries++;
                 model.clear();
                 search = beginSearch(origin, plannedGoal, SEARCH_LIMIT);
                 return state;
@@ -542,7 +564,8 @@ public final class Movement {
             doorRefused = false;
             BlockPos next = path.get(index);
             Vec3 target = waypoint(next);
-            if (mob.position().distanceToSqr(target) < 0.40) {
+            double reach = mob.position().distanceToSqr(target);
+            if (reach < 0.40 && (reach < TURN_REACH || !turnsHere(level))) {
                 index++;
                 age = 0;
                 if (index == path.size()) {
@@ -598,6 +621,7 @@ public final class Movement {
                 }
             }
             if (!clear) {
+                totalInvalidated++;
                 if (!doorRefused && repair(level)) {
                     return;
                 }
@@ -608,7 +632,16 @@ public final class Movement {
                 state = State.PLANNING;
                 return;
             }
-            if (++age > waypointTimeout) {
+            // A waypoint times out once its time is up and the mob has stopped closing in on it; a mob
+            // still approaching (slower than the estimate: accelerating, turning, jostled) keeps going,
+            // up to three times the estimate.
+            double distance = mob.position().distanceTo(target);
+            if (age == 0 || distance < closest - PROGRESS) {
+                closest = distance;
+                progressAge = age;
+            }
+            if (++age > waypointTimeout && (age - progressAge > STALL_TICKS || age > waypointTimeout * 3)) {
+                totalTimeouts++;
                 failure = Failure.STUCK;
                 resetPlan();
                 replans++;
@@ -689,6 +722,7 @@ public final class Movement {
             var keepGoal = plannedGoal;
             resetPlan();
             repairs++;
+            totalRepairs++;
             plannedGoal = keepGoal;
             model.caching(true);
             model.clear();
@@ -727,6 +761,31 @@ public final class Movement {
         }
 
         /** Check the swept horizontal footprint, including the floor under every crossed column. */
+        /**
+         * Whether leaving the current waypoint now would cut a corner (since 2.2.0): the route turns
+         * here and the body's sweep from where the mob stands to the following waypoint is not clear.
+         * Leaving a turn early made mobs walk their side into the wall they were going around; the
+         * mob then keeps heading for the turn's own cell until it is within {@link #TURN_REACH} or
+         * the diagonal sweep is clear. Straight runs, other modes and the last waypoint are unchanged.
+         */
+        private boolean turnsHere(ServerLevel level) {
+            if (mode != RouteSearch.Mode.GROUND || index + 1 >= path.size()) {
+                return false;
+            }
+            var here = path.get(index);
+            var after = path.get(index + 1);
+            var before = index > 0 ? path.get(index - 1) : origin;
+            if (before == null) {
+                return false;
+            }
+            int ax = here.getX() - before.getX(), az = here.getZ() - before.getZ();
+            int bx = after.getX() - here.getX(), bz = after.getZ() - here.getZ();
+            if (ax == bx && az == bz) {
+                return false;
+            }
+            return !walkableSegment(after);
+        }
+
         private boolean walkableSegment(BlockPos end) {
             if (mob.blockPosition().getY() != end.getY() || !mob.onGround()
                     || Math.abs(end.getX() + 0.5 + model.offset - mob.getX()) > 5
@@ -753,6 +812,21 @@ public final class Movement {
             goal = null;
             resetPlan();
             state = State.IDLE;
+        }
+
+        /**
+         * True when the library keeps this mob afloat: a walking body that vanilla itself keeps afloat
+         * (its navigation can float, which {@code FloatGoal} sets), in lava or deeper in water than it
+         * can stand. Mobs that walk the bottom such as iron golems, swimmers, flyers and mobs whose
+         * navigation cannot float are left to their own movement; a mod opts a mob out with
+         * {@code mob.getNavigation().setCanFloat(false)} (since 2.2.0).
+         */
+        public static boolean keepsAfloat(Mob mob) {
+            var navigation = mob.getNavigation();
+            if (!navigation.canFloat() || navigation instanceof WaterBoundPathNavigation || mob.isNoGravity()) {
+                return false;
+            }
+            return mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold();
         }
 
         public State state() {

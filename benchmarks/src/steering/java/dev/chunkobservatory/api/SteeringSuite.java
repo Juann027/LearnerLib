@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
@@ -88,6 +89,7 @@ public final class SteeringSuite {
         checks.add(new TwoDimensions(spawnBase.offset(0, 0, 64)));
         checks.add(new ChunkDowngrade(spawnBase.offset(0, 0, 128)));
         checks.add(new DeferredSteering(spawnBase.offset(160, 0, 0)));
+        checks.add(new FluidFloat(spawnBase.offset(0, 0, 192)));
     }
 
     @SubscribeEvent
@@ -567,6 +569,82 @@ public final class SteeringSuite {
                 lane.pig.discard();
             }
             report(steered > 0, "steeredTicks=%d", steered);
+        }
+    }
+
+    /**
+     * Agents with a walking goal in a pool four blocks deep: a pig, whose navigation floats as its
+     * FloatGoal set it, stays at the surface; an iron golem, which walks the bottom in vanilla, and a
+     * pig that a mod opted out with setCanFloat(false) stay on the floor. The library must not lift
+     * bodies that vanilla or their mod keep submerged.
+     */
+    private static final class FluidFloat extends Check {
+        final BlockPos o;
+        Observatory api;
+        final List<Mob> mobs = new ArrayList<>();
+        final List<Observatory.Agent> agents = new ArrayList<>();
+        final double[] maxY = new double[3];
+        final boolean[] dead = new boolean[3];
+
+        FluidFloat(BlockPos o) {
+            super("fluid-float");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            force(overworld, o.offset(-8, 0, -8), o.offset(20, 0, 20), true);
+            fill(overworld, o.offset(-1, -3, -1), o.offset(12, 7, 12), Blocks.STONE.defaultBlockState());
+            fill(overworld, o.offset(0, 0, 0), o.offset(11, 3, 11), Blocks.WATER.defaultBlockState());
+            fill(overworld, o.offset(0, 4, 0), o.offset(11, 7, 11), Blocks.AIR.defaultBlockState());
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            var floater = pig(overworld, o.offset(2, 0, 2));
+            var golem = EntityType.IRON_GOLEM.create(overworld);
+            golem.goalSelector.removeAllGoals(goal -> true);
+            golem.targetSelector.removeAllGoals(goal -> true);
+            golem.setPersistenceRequired();
+            golem.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 6.5, 0, 0);
+            if (!overworld.addFreshEntity(golem)) throw new AssertionError("Could not spawn golem");
+            var optedOut = pig(overworld, o.offset(9, 0, 2));
+            optedOut.getNavigation().setCanFloat(false);
+            mobs.add(floater);
+            mobs.add(golem);
+            mobs.add(optedOut);
+            var goal = o.offset(5, 0, 9);
+            for (var mob : mobs) {
+                var agent = api.attach(mob, ID, Observatory.Settings.STANDARD, new Cognition.Action<>() {
+                    boolean sent;
+                    @Override public Cognition.Status tick(Observatory.Agent a) {
+                        if (!sent) {
+                            sent = true;
+                            a.movement().moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
+                        }
+                        return Cognition.Status.RUNNING;
+                    }
+                });
+                if (agent == null) throw new AssertionError("Could not attach " + mob);
+                agents.add(agent);
+            }
+        }
+
+        @Override boolean tick() {
+            for (int i = 0; i < mobs.size(); i++) {
+                var mob = mobs.get(i);
+                if (!mob.isAlive()) dead[i] = true;
+                if (ticks >= 20) maxY[i] = Math.max(maxY[i], mob.getY() - o.getY());
+            }
+            if (ticks < 160) return false;
+            report(!dead[0] && maxY[0] >= 2.8 && maxY[1] <= 0.6 && maxY[2] <= 0.6,
+                    "pig maxY=%.2f golem maxY=%.2f optedOut maxY=%.2f dead=%s/%s/%s",
+                    maxY[0], maxY[1], maxY[2], dead[0], dead[1], dead[2]);
+            return true;
+        }
+
+        @Override void finish() {
+            agents.forEach(Observatory.Agent::detach);
+            mobs.forEach(Mob::discard);
         }
     }
 }
