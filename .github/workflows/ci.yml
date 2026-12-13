@@ -174,7 +174,7 @@ jobs:
             jfr view --width 220 "$view" build/ci/workload.jfr > "build/ci/work/jfr-$view.txt" 2>&1 || true
             echo "=== JFR $view"; head -60 "build/ci/work/jfr-$view.txt"
           done
-          jfr print --json --events jdk.ExecutionSample build/ci/workload.jfr > build/ci/work/samples.json
+          jfr print --json --stack-depth 256 --events jdk.ExecutionSample build/ci/workload.jfr > build/ci/work/samples.json
           python3 -I benchmarks/tools/jfr_focus.py build/ci/work/samples.json | tee build/ci/work/jfr-focus.txt
           { echo '### Server-thread profile, 1000 agents'; echo '```'; head -40 build/ci/work/jfr-focus.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { nproc; lscpu | head -20; free -m; java -version 2>&1; } > build/ci/work/environment.txt

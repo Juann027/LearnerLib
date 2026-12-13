@@ -178,22 +178,28 @@ public final class RouteSearch {
 
     private boolean offer(int from, BlockPos next) {
         int edge = terrain.applyAsInt(next);
-        var origin = positions[from];
-        if (edge <= 0 || !edgeAllowed.test(origin, next)) {
+        if (edge <= 0) {
             return false;
         }
-        int step = 1;
-        if (diagonalGround) {
-            boolean diagonal = next.getX() != origin.getX() && next.getZ() != origin.getZ();
-            if (diagonal && (terrain.applyAsInt(new BlockPos(next.getX(), next.getY(), origin.getZ())) <= 0
-                    || terrain.applyAsInt(new BlockPos(origin.getX(), next.getY(), next.getZ())) <= 0)) {
-                return false;
-            }
-            step = diagonal ? 14 : 10;
-        }
+        var origin = positions[from];
+        boolean diagonal = diagonalGround && next.getX() != origin.getX() && next.getZ() != origin.getZ();
+        int step = diagonalGround ? (diagonal ? 14 : 10) : 1;
         int cost = costs[from] + Math.min(edge, 255) * step;
         long key = next.asLong();
         int known = best.get(key);
+        // A diagonal that cannot improve the node changes nothing and its result is unused, so its
+        // swept edge and corner checks are skipped. Cardinal results steer the layer choice in
+        // expand() and are always evaluated.
+        if (diagonal && cost >= known) {
+            return false;
+        }
+        if (!edgeAllowed.test(origin, next)) {
+            return false;
+        }
+        if (diagonal && (terrain.applyAsInt(new BlockPos(next.getX(), next.getY(), origin.getZ())) <= 0
+                || terrain.applyAsInt(new BlockPos(origin.getX(), next.getY(), next.getZ())) <= 0)) {
+            return false;
+        }
         if (cost < known) {
             if (open >= limit || (best.size() >= limit && known == Integer.MAX_VALUE && !best.containsKey(key))) {
                 finish(Status.LIMIT);

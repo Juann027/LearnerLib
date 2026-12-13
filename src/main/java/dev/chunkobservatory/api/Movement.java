@@ -118,6 +118,8 @@ public final class Movement {
         // Last waypoint target validated by follow() and the tick it was validated, for steer().
         private Vec3 steerTarget;
         private long steeredAt;
+        // Told about every new steer target, so a scheduler can steer only drivers that have one.
+        private final java.util.function.Consumer<Driver> headings;
         private long doorsRefusedUntil;
         private int consecutiveFailures;
         private BlockPos failedGoal;
@@ -130,7 +132,21 @@ public final class Movement {
         private long expansions;
 
         public Driver(Mob mob) {
+            this(mob, null);
+        }
+
+        /**
+         * A driver that reports each new heading that {@link #steer} could reuse (since 2.2.0). The
+         * listener runs on the server thread inside {@link #advance}, right after the waypoint was
+         * validated, whoever called {@code advance}. A scheduler that defers drivers can keep the
+         * reported drivers in a list and call {@code steer} only on them, dropping a driver once
+         * {@link #steerable} is false; until the next report, {@code steer} would do nothing for it.
+         *
+         * @param headings called with this driver for every new heading, or null
+         */
+        public Driver(Mob mob, java.util.function.Consumer<Driver> headings) {
             this.mob = Objects.requireNonNull(mob);
+            this.headings = headings;
         }
 
         public State moveTo(BlockPos goal, RouteSearch.Mode mode, double speed) {
@@ -537,6 +553,9 @@ public final class Movement {
                 next = path.get(index);
                 target = waypoint(next);
             }
+            // A shortcut found below was checked on this tick from this position; checking it again
+            // before moving would give the same answer.
+            boolean checked = false;
             if (age == 0 && mode == RouteSearch.Mode.GROUND) {
                 shortcut = false;
                 waypointTimeout = 12;
@@ -552,12 +571,13 @@ public final class Movement {
                         target = waypoint(next);
                         waypointTimeout += (int) Math.ceil(mob.position().distanceTo(target) * 6);
                         shortcut = true;
+                        checked = true;
                         break;
                     }
                 }
             }
             var previous = index > 0 ? path.get(index - 1) : origin;
-            boolean clear = shortcut ? walkableSegment(next)
+            boolean clear = shortcut ? checked || walkableSegment(next)
                     : usable(next) && (previous == null || model.edge(previous, next));
             if (clear && model.doors) {
                 clear = openDoors(level, previous, next);
@@ -600,6 +620,17 @@ public final class Movement {
             mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, speed);
             steerTarget = target;
             steeredAt = level.getGameTime();
+            if (headings != null) {
+                headings.accept(this);
+            }
+        }
+
+        /**
+         * Whether {@link #steer} may still act at this or a later game time without a new heading
+         * (since 2.2.0). Once false, it stays false until {@link #advance} validates a new waypoint.
+         */
+        public boolean steerable(long gameTime) {
+            return steerTarget != null && gameTime - steeredAt <= STEER_TICKS;
         }
 
         /**
