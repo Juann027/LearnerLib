@@ -950,4 +950,389 @@ public final class Tactics {
         return new Cognition.Choice<>(agent -> agent.adaptation().adjust(key, score.applyAsDouble(agent), agent.now()),
                 recorded);
     }
+
+    /**
+     * A {@link Deliberation} option whose score and outcomes go through the agent's {@link Adaptation}
+     * under its name, like {@link #learned} (since 2.3.0-dev): repeated failures lower its score, and
+     * after {@link Deliberation.Settings#failures} failures in a row it is set aside for a cooldown.
+     */
+    public static Deliberation.Option<Observatory.Agent> learnedOption(String name, ToDoubleFunction<Observatory.Agent> score,
+                                                                       Cognition.Action<Observatory.Agent> action,
+                                                                       boolean urgent) {
+        var choice = learned(name, score, action);
+        return new Deliberation.Option<>(name, choice.score(), choice.action(), urgent);
+    }
+
+    /** A deliberation over the agent's game clock (since 2.3.0-dev). */
+    public static Deliberation<Observatory.Agent> deliberate(List<Deliberation.Option<Observatory.Agent>> options,
+                                                             Deliberation.Settings settings) {
+        return new Deliberation<>(options, settings, Observatory.Agent::now);
+    }
+
+    // ---------------------------------------------------------------- learning from harm
+
+    /**
+     * Wraps an objective so the agent learns where it gets hurt (since 2.3.0-dev). When its health
+     * fraction drops by at least {@code minLoss} between two of its decisions, the block it stands on is
+     * remembered as {@link SpatialMemory.Kind#DANGER} with source LEARNED, a certainty that grows with
+     * the loss, and {@code lifetime} ticks before it fades. With {@link #avoidRemembered} its routes then
+     * avoid that place, and {@link #investigate} and {@link #patrol} already skip remembered danger.
+     * Healing and damage taken while the wrapper is not running record nothing.
+     */
+    public static Cognition.Action<Observatory.Agent> wary(Cognition.Action<Observatory.Agent> objective, double minLoss,
+                                                          int lifetime) {
+        Objects.requireNonNull(objective);
+        if (!Double.isFinite(minLoss) || minLoss <= 0 || minLoss > 1 || lifetime < 1
+                || lifetime > SpatialMemory.MAX_LIFETIME) {
+            throw new IllegalArgumentException("Invalid wariness");
+        }
+        return new Cognition.Action<>() {
+            private double health = Double.NaN;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                double now = agent.healthFraction();
+                double loss = health - now;
+                if (loss >= minLoss) {
+                    agent.memory().remember(SpatialMemory.Kind.DANGER, agent.level().dimension(),
+                            agent.mob().blockPosition(), SpatialMemory.Source.LEARNED,
+                            Math.clamp(0.4 + loss * 2, 0.4, 1.0), agent.now(), lifetime);
+                }
+                health = now;
+                return objective.tick(agent);
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                health = Double.NaN;
+                objective.stop(agent);
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------- long-range travel
+
+    /**
+     * Long-range travel settings (since 2.3.0-dev, prototype).
+     *
+     * @param direct horizontal distance under which the driver goes straight to the goal (at most 48)
+     * @param margin chunks on each side of the straight corridor that the region map covers
+     * @param maxReplans failed stretches tolerated before giving up
+     * @param blockTicks how long a failed stretch is avoided
+     * @param planLimit components the region plan may expand
+     */
+    public record Travel(double speed, int direct, int margin, int maxReplans, int blockTicks, int planLimit) {
+        public static final Travel DEFAULT = new Travel(1.0, 24, 1, 6, 1_200, 2_048);
+
+        public Travel {
+            if (!Double.isFinite(speed) || speed <= 0 || speed > 4 || direct < 4 || direct > 48 || margin < 0
+                    || margin > 4 || maxReplans < 0 || maxReplans > 64 || blockTicks < 1 || blockTicks > 72_000
+                    || planLimit < 1 || planLimit > 65_536) {
+                throw new IllegalArgumentException("Invalid travel settings");
+            }
+        }
+    }
+
+    /** Where a {@link Journey} stands. */
+    public enum Leg { IDLE, PREPARING, LOCAL, ROUTED, ARRIVED, FAILED }
+
+    /**
+     * Travels to a goal that may be far beyond the driver's local planning range (since 2.3.0-dev,
+     * prototype). Near the goal it moves there directly. Farther away it builds the {@link RegionMap}
+     * corridor over several ticks, plans across regions, and gives the driver one intermediate cell at a
+     * time; the driver still plans every stretch exactly. A stretch the driver cannot complete is blocked
+     * in the map and the rest is replanned from where the agent stands. Stopping keeps the plan, so a
+     * {@link Resumable} wrapper resumes the same journey; a new goal discards it. Unknown (unloaded)
+     * terrain is never assumed passable: the journey fails instead.
+     */
+    public static final class Journey implements Cognition.Action<Observatory.Agent> {
+        private static final int INNER_SPACING = 8;
+        private final Function<Observatory.Agent, BlockPos> destination;
+        private final RegionMap map;
+        private final Travel settings;
+        private BlockPos goal;
+        private RegionMap.Plan plan;
+        private int index;
+        private int replans;
+        private BlockPos target;
+        private List<BlockPos> steps;
+        private int step;
+        private Leg leg = Leg.IDLE;
+        private String reason = "";
+
+        Journey(Function<Observatory.Agent, BlockPos> destination, RegionMap map, Travel settings) {
+            this.destination = Objects.requireNonNull(destination);
+            this.map = Objects.requireNonNull(map);
+            this.settings = Objects.requireNonNull(settings);
+        }
+
+        public Leg leg() { return leg; }
+        public int replans() { return replans; }
+        /** Why the journey failed, empty otherwise. */
+        public String reason() { return reason; }
+        /** The current plan's cells, or an empty list. */
+        public List<BlockPos> waypoints() { return plan == null ? List.of() : plan.waypoints(); }
+        /** The waypoint the driver is heading for, or null. */
+        public BlockPos target() { return target; }
+
+        @Override public Cognition.Status tick(Observatory.Agent agent) {
+            var wanted = destination.apply(agent);
+            if (wanted == null) {
+                return fail(agent, "no destination");
+            }
+            if (!wanted.equals(goal)) {
+                goal = wanted.immutable();
+                plan = null;
+                replans = 0;
+                target = null;
+                steps = null;
+            }
+            var position = agent.mob().blockPosition();
+            if (close(position, goal, 1.5)) {
+                stop(agent);
+                leg = Leg.ARRIVED;
+                return Cognition.Status.SUCCESS;
+            }
+            var driver = agent.movement();
+            long now = agent.now();
+            if (horizontal(position, goal) <= settings.direct()) {
+                leg = Leg.LOCAL;
+                return follow(agent, goal, -1);
+            }
+            if (plan == null) {
+                var body = driver.profile() != null ? driver.profile() : NavigationProfile.of(agent.mob());
+                if (!Movement.Driver.sameBody(map.profile(), body)) {
+                    return fail(agent, "the region map was built for another body");
+                }
+                var readiness = map.prepare(agent.level(), position, goal, settings.margin(), now);
+                if (readiness == RegionMap.Readiness.TOO_LARGE) {
+                    return fail(agent, "the corridor needs more regions than the map keeps");
+                }
+                if (readiness == RegionMap.Readiness.BUILDING) {
+                    leg = Leg.PREPARING;
+                    return Cognition.Status.RUNNING;
+                }
+                plan = map.plan(position, goal, now, settings.planLimit());
+                if (plan == null) {
+                    return fail(agent, "no route through loaded terrain is known");
+                }
+                index = 0;
+                target = null;
+                steps = null;
+            }
+            leg = Leg.ROUTED;
+            var cells = plan.waypoints();
+            while (index < cells.size() - 1 && close(position, cells.get(index), 1.5)) {
+                index++;
+                steps = null;
+            }
+            // Waypoints alternate: walk inside the current region to a crossing's exit (even index),
+            // step over the border (odd index), and finally reach the goal. Inside a region the walk
+            // follows the region's own cell path, so a bend around a wall becomes short local legs.
+            var next = cells.get(index);
+            if (index % 2 == 0 || index == cells.size() - 1) {
+                if (steps == null) {
+                    var walk = map.graph().inner(position, next, INNER_SPACING);
+                    steps = walk == null ? List.of() : walk;
+                    step = 0;
+                }
+                if (!steps.isEmpty()) {
+                    while (step < steps.size() - 1 && close(position, steps.get(step), 1.5)) {
+                        step++;
+                    }
+                    if (driver.state() == Movement.State.ARRIVED && steps.get(step).equals(target)
+                            && step < steps.size() - 1) {
+                        step++;
+                    }
+                    return follow(agent, steps.get(step), index);
+                }
+            }
+            return follow(agent, next, index);
+        }
+
+        private Cognition.Status follow(Observatory.Agent agent, BlockPos next, int waypoint) {
+            var driver = agent.movement();
+            var state = driver.state();
+            if (state == Movement.State.BLOCKED && next.equals(target)) {
+                if (++replans > settings.maxReplans()) {
+                    return fail(agent, "too many failed stretches");
+                }
+                if (waypoint >= 0 && plan != null && waypoint / 2 < plan.stretches().size()) {
+                    map.block(plan.stretches().get(waypoint / 2), agent.now() + settings.blockTicks());
+                }
+                plan = null;
+                target = null;
+                steps = null;
+                driver.stop();
+                return Cognition.Status.RUNNING;
+            }
+            if (!next.equals(target) || state == Movement.State.IDLE || state == Movement.State.ARRIVED) {
+                target = next;
+                driver.moveTo(next, RouteSearch.Mode.GROUND, settings.speed());
+            }
+            return Cognition.Status.RUNNING;
+        }
+
+        private Cognition.Status fail(Observatory.Agent agent, String why) {
+            stop(agent);
+            leg = Leg.FAILED;
+            reason = why;
+            plan = null;
+            return Cognition.Status.FAILURE;
+        }
+
+        @Override public void stop(Observatory.Agent agent) {
+            if (target != null) {
+                agent.movement().stop();
+            }
+            steps = null;
+            target = null;
+        }
+
+        private static boolean close(BlockPos a, BlockPos b, double distance) {
+            return horizontal(a, b) <= distance && Math.abs(a.getY() - b.getY()) <= 2;
+        }
+
+        private static double horizontal(BlockPos a, BlockPos b) {
+            double dx = a.getX() - b.getX(), dz = a.getZ() - b.getZ();
+            return Math.sqrt(dx * dx + dz * dz);
+        }
+    }
+
+    /** A long-range {@link Journey} over a region map, which agents of the same body may share. */
+    public static Journey travel(Function<Observatory.Agent, BlockPos> destination, RegionMap map, Travel settings) {
+        return new Journey(destination, map, settings);
+    }
+
+    // ---------------------------------------------------------------- group positions
+
+    /**
+     * The position of {@code slot} out of {@code slots} on a circle of {@code radius} around a target
+     * (since 2.3.0-dev). Slot 0 lies toward {@code reference} (for example the squad's leader), the
+     * others are spread evenly, so members with distinct {@link Squad.Member#slot slots} surround or
+     * flank the target without exchanging positions.
+     */
+    public static Vec3 ringPoint(Vec3 target, Vec3 reference, int slot, int slots, double radius) {
+        if (slots < 1 || slot < 0 || slot >= slots || !Double.isFinite(radius) || radius <= 0) {
+            throw new IllegalArgumentException("Invalid ring slot");
+        }
+        double base = Math.atan2(reference.z - target.z, reference.x - target.x);
+        if (!Double.isFinite(base)) {
+            base = 0;
+        }
+        double angle = base + 2 * Math.PI * slot / slots;
+        return new Vec3(target.x + Math.cos(angle) * radius, target.y, target.z + Math.sin(angle) * radius);
+    }
+
+    /** Shapes for {@link #formationPoint} (since 2.3.0-dev). */
+    public enum Formation { LINE, COLUMN, WEDGE }
+
+    /**
+     * Where member {@code slot} (1 and up; 0 is the leader's own place) stands in a formation behind or
+     * beside a leader moving along {@code heading}, {@code spacing} blocks apart (since 2.3.0-dev).
+     * Opt-in: nothing uses formations unless the consumer moves members to these points.
+     */
+    public static Vec3 formationPoint(Vec3 leader, Vec3 heading, int slot, double spacing, Formation shape) {
+        Objects.requireNonNull(shape);
+        if (slot < 0 || slot > 64 || !Double.isFinite(spacing) || spacing <= 0) {
+            throw new IllegalArgumentException("Invalid formation slot");
+        }
+        var flat = new Vec3(heading.x, 0, heading.z);
+        var forward = flat.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : flat.normalize();
+        var right = new Vec3(-forward.z, 0, forward.x);
+        if (slot == 0) {
+            return leader;
+        }
+        int rank = (slot + 1) / 2;
+        double side = slot % 2 == 1 ? 1 : -1;
+        return switch (shape) {
+            case LINE -> leader.add(right.scale(side * rank * spacing));
+            case COLUMN -> leader.subtract(forward.scale(slot * spacing));
+            case WEDGE -> leader.add(right.scale(side * rank * spacing)).subtract(forward.scale(rank * spacing));
+        };
+    }
+
+    /**
+     * Regroups with the squad (since 2.3.0-dev): moves to the leader's rally point when one is set,
+     * otherwise to the leader. SUCCESS within {@code radius}; FAILURE without a leader or when this
+     * member is the leader and no rally point is set.
+     */
+    public static Cognition.Action<Observatory.Agent> regroup(Squad.Member member, double speed, double radius) {
+        Objects.requireNonNull(member);
+        if (!Double.isFinite(speed) || speed <= 0 || speed > 4 || !Double.isFinite(radius) || radius < 1) {
+            throw new IllegalArgumentException("Invalid regroup settings");
+        }
+        return new Cognition.Action<>() {
+            private BlockPos goal;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                var rally = member.rally(agent.now());
+                Vec3 point = rally != null ? Vec3.atBottomCenterOf(rally)
+                        : member.isLeader() ? null : member.leaderPosition();
+                if (point == null || !member.active()) {
+                    stop(agent);
+                    return Cognition.Status.FAILURE;
+                }
+                if (horizontal(agent.mob().position(), point) <= radius) {
+                    stop(agent);
+                    return Cognition.Status.SUCCESS;
+                }
+                var next = block(point);
+                var state = agent.movement().state();
+                if (goal == null || !goal.closerThan(next, 2.5) || state == Movement.State.IDLE
+                        || state == Movement.State.ARRIVED || state == Movement.State.BLOCKED) {
+                    goal = next;
+                    agent.movement().moveTo(goal, mode(agent), speed);
+                }
+                return Cognition.Status.RUNNING;
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                if (goal != null) agent.movement().stop();
+                goal = null;
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------- trails
+
+    /**
+     * Wraps an objective so the agent leaves itself a temporary trail (since 2.3.0-dev): every
+     * {@code interval} ticks of decisions it remembers where it stands as {@link SpatialMemory.Kind#VISITED}
+     * (source PERCEIVED) for {@code lifetime} ticks. {@link SpatialMemory#clusters} over VISITED then
+     * shows the creature's own territory and usual paths, built only from where it has been.
+     * A creature that stays put reinforces one entry; one that walks leaves a point every few blocks.
+     */
+    public static Cognition.Action<Observatory.Agent> trail(Cognition.Action<Observatory.Agent> objective, int interval,
+                                                           int lifetime) {
+        Objects.requireNonNull(objective);
+        if (interval < 1 || interval > 1_200 || lifetime < 1 || lifetime > SpatialMemory.MAX_LIFETIME) {
+            throw new IllegalArgumentException("Invalid trail settings");
+        }
+        return new Cognition.Action<>() {
+            private long next = Long.MIN_VALUE;
+            private BlockPos anchor;
+            private Object anchorDimension;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                long now = agent.now();
+                if (now >= next) {
+                    next = now + interval;
+                    // Stay on the last trail point while within its merge radius, so a walking creature
+                    // leaves a chain of points instead of dragging one entry along its path.
+                    var dimension = agent.level().dimension();
+                    var pos = agent.mob().blockPosition();
+                    if (anchor == null || dimension != anchorDimension || anchor.distManhattan(pos) > 2) {
+                        anchor = pos;
+                        anchorDimension = dimension;
+                    }
+                    agent.memory().remember(SpatialMemory.Kind.VISITED, dimension, anchor,
+                            SpatialMemory.Source.PERCEIVED, 0.5, now, lifetime);
+                }
+                return objective.tick(agent);
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                objective.stop(agent);
+            }
+        };
+    }
 }
