@@ -156,6 +156,55 @@ public final class SpatialMemory {
         return result;
     }
 
+    /**
+     * A group of remembered places of one kind in one cell of a coarse grid (since 2.3.0-dev): its
+     * confidence-weighted center, the summed confidence, how many entries it holds and the most direct
+     * source among them. Agents can read their own hotspots, danger zones, territory (VISITED) or
+     * interest areas from it.
+     */
+    public record Cluster(Kind kind, BlockPos center, double weight, int places, Source source) {}
+
+    /**
+     * Groups the live places of a kind into cells of {@code cell} blocks, strongest first, at most
+     * {@code limit} (since 2.3.0-dev). With {@code ownOnly}, SHARED and PROVIDED entries are left out, so
+     * the result is what this agent perceived, inferred or learned itself rather than what it was told.
+     * Bounded by the memory's capacity; nothing outside the memory is read.
+     */
+    public List<Cluster> clusters(Kind kind, ResourceKey<Level> dimension, int cell, long now, int limit, boolean ownOnly) {
+        Objects.requireNonNull(kind);
+        Objects.requireNonNull(dimension);
+        if (cell < 1 || cell > 256 || limit < 1 || limit > MAX_CAPACITY) {
+            throw new IllegalArgumentException("Invalid cluster query");
+        }
+        var cells = new java.util.LinkedHashMap<Long, double[]>();
+        var sources = new java.util.HashMap<Long, Source>();
+        for (var place : places) {
+            double confidence = place.confidence(now);
+            if (place.kind() != kind || !place.dimension().equals(dimension) || confidence <= 0
+                    || (ownOnly && (place.source() == Source.SHARED || place.source() == Source.PROVIDED))) {
+                continue;
+            }
+            var pos = place.pos();
+            long key = BlockPos.asLong(Math.floorDiv(pos.getX(), cell), Math.floorDiv(pos.getY(), cell),
+                    Math.floorDiv(pos.getZ(), cell));
+            var sum = cells.computeIfAbsent(key, ignored -> new double[5]);
+            sum[0] += pos.getX() * confidence;
+            sum[1] += pos.getY() * confidence;
+            sum[2] += pos.getZ() * confidence;
+            sum[3] += confidence;
+            sum[4]++;
+            sources.merge(key, place.source(), SpatialMemory::strongerSource);
+        }
+        var result = new ArrayList<Cluster>();
+        for (var entry : cells.entrySet()) {
+            var sum = entry.getValue();
+            var center = BlockPos.containing(sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]);
+            result.add(new Cluster(kind, center, sum[3], (int) sum[4], sources.get(entry.getKey())));
+        }
+        result.sort(Comparator.comparingDouble(Cluster::weight).reversed());
+        return result.size() > limit ? List.copyOf(result.subList(0, limit)) : List.copyOf(result);
+    }
+
     /** The live entry of a kind nearest to a position with at least the given confidence, or null. */
     public Place nearest(Kind kind, ResourceKey<Level> dimension, BlockPos from, long now, double minConfidence) {
         Place best = null;
