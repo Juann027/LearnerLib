@@ -1010,6 +1010,8 @@ public final class Tactics {
         public String reason() { return reason; }
         /** The current plan's cells, or an empty list. */
         public List<BlockPos> waypoints() { return plan == null ? List.of() : plan.waypoints(); }
+        /** The waypoint the driver is heading for, or null. */
+        public BlockPos target() { return target; }
 
         @Override public Cognition.Status tick(Observatory.Agent agent) {
             var wanted = destination.apply(agent);

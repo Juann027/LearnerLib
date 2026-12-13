@@ -664,6 +664,8 @@ public final class SteeringSuite {
         RegionMap map;
         Movement.Failure plainFailure = Movement.Failure.NONE;
         double reachedX = Double.NaN;
+        final StringBuilder log = new StringBuilder();
+        String firstPlan;
 
         LongTravel(BlockPos o) {
             super("long-travel");
@@ -704,16 +706,30 @@ public final class SteeringSuite {
 
         @Override boolean tick() {
             var at = traveller.blockPosition();
+            if (firstPlan == null && !journey.waypoints().isEmpty()) {
+                var sb = new StringBuilder();
+                for (var w : journey.waypoints()) sb.append(' ').append(rel(w));
+                firstPlan = sb.toString();
+            }
+            var driver = travelling.movement();
+            if (driver.state() == Movement.State.BLOCKED && journey.target() != null && log.length() < 400) {
+                String entry = " [" + rel(at) + "->" + rel(journey.target()) + ":" + driver.failure() + "]";
+                if (log.indexOf(entry) < 0) log.append(entry);
+            }
             boolean arrived = journey.leg() == Tactics.Leg.ARRIVED
                     || (Math.abs(at.getX() - o.getX() - 85) <= 2 && Math.abs(at.getZ() - o.getZ() - 4) <= 2);
             if (!arrived && ticks < 2_400 && journey.leg() != Tactics.Leg.FAILED) return false;
             report(arrived && plainFailure == Movement.Failure.OUT_OF_RANGE,
                     "arrived=%s ticks=%d leg=%s reason='%s' replans=%d regions=%d builds=%d buildMs=%.2f "
-                            + "waypoints=%d at=%d/%d plainFailure=%s",
+                            + "waypoints=%d at=%d/%d plainFailure=%s plan=%s blocked=%s",
                     arrived, ticks, journey.leg(), journey.reason(), journey.replans(), map.regions(), map.builds(),
                     map.buildNanos() / 1e6, journey.waypoints().size(), at.getX() - o.getX(), at.getZ() - o.getZ(),
-                    plainFailure);
+                    plainFailure, firstPlan, log);
             return true;
+        }
+
+        private String rel(BlockPos p) {
+            return (p.getX() - o.getX()) + "/" + (p.getY() - o.getY()) + "/" + (p.getZ() - o.getZ());
         }
 
         @Override void finish() {
