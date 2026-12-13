@@ -1197,4 +1197,94 @@ public final class Tactics {
     public static Journey travel(Function<Observatory.Agent, BlockPos> destination, RegionMap map, Travel settings) {
         return new Journey(destination, map, settings);
     }
+
+    // ---------------------------------------------------------------- group positions
+
+    /**
+     * The position of {@code slot} out of {@code slots} on a circle of {@code radius} around a target
+     * (since 2.3.0-dev). Slot 0 lies toward {@code reference} (for example the squad's leader), the
+     * others are spread evenly, so members with distinct {@link Squad.Member#slot slots} surround or
+     * flank the target without exchanging positions.
+     */
+    public static Vec3 ringPoint(Vec3 target, Vec3 reference, int slot, int slots, double radius) {
+        if (slots < 1 || slot < 0 || slot >= slots || !Double.isFinite(radius) || radius <= 0) {
+            throw new IllegalArgumentException("Invalid ring slot");
+        }
+        double base = Math.atan2(reference.z - target.z, reference.x - target.x);
+        if (!Double.isFinite(base)) {
+            base = 0;
+        }
+        double angle = base + 2 * Math.PI * slot / slots;
+        return new Vec3(target.x + Math.cos(angle) * radius, target.y, target.z + Math.sin(angle) * radius);
+    }
+
+    /** Shapes for {@link #formationPoint} (since 2.3.0-dev). */
+    public enum Formation { LINE, COLUMN, WEDGE }
+
+    /**
+     * Where member {@code slot} (1 and up; 0 is the leader's own place) stands in a formation behind or
+     * beside a leader moving along {@code heading}, {@code spacing} blocks apart (since 2.3.0-dev).
+     * Opt-in: nothing uses formations unless the consumer moves members to these points.
+     */
+    public static Vec3 formationPoint(Vec3 leader, Vec3 heading, int slot, double spacing, Formation shape) {
+        Objects.requireNonNull(shape);
+        if (slot < 0 || slot > 64 || !Double.isFinite(spacing) || spacing <= 0) {
+            throw new IllegalArgumentException("Invalid formation slot");
+        }
+        var flat = new Vec3(heading.x, 0, heading.z);
+        var forward = flat.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : flat.normalize();
+        var right = new Vec3(-forward.z, 0, forward.x);
+        if (slot == 0) {
+            return leader;
+        }
+        int rank = (slot + 1) / 2;
+        double side = slot % 2 == 1 ? 1 : -1;
+        return switch (shape) {
+            case LINE -> leader.add(right.scale(side * rank * spacing));
+            case COLUMN -> leader.subtract(forward.scale(slot * spacing));
+            case WEDGE -> leader.add(right.scale(side * rank * spacing)).subtract(forward.scale(rank * spacing));
+        };
+    }
+
+    /**
+     * Regroups with the squad (since 2.3.0-dev): moves to the leader's rally point when one is set,
+     * otherwise to the leader. SUCCESS within {@code radius}; FAILURE without a leader or when this
+     * member is the leader and no rally point is set.
+     */
+    public static Cognition.Action<Observatory.Agent> regroup(Squad.Member member, double speed, double radius) {
+        Objects.requireNonNull(member);
+        if (!Double.isFinite(speed) || speed <= 0 || speed > 4 || !Double.isFinite(radius) || radius < 1) {
+            throw new IllegalArgumentException("Invalid regroup settings");
+        }
+        return new Cognition.Action<>() {
+            private BlockPos goal;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                var rally = member.rally(agent.now());
+                Vec3 point = rally != null ? Vec3.atBottomCenterOf(rally)
+                        : member.isLeader() ? null : member.leaderPosition();
+                if (point == null || !member.active()) {
+                    stop(agent);
+                    return Cognition.Status.FAILURE;
+                }
+                if (horizontal(agent.mob().position(), point) <= radius) {
+                    stop(agent);
+                    return Cognition.Status.SUCCESS;
+                }
+                var next = block(point);
+                var state = agent.movement().state();
+                if (goal == null || !goal.closerThan(next, 2.5) || state == Movement.State.IDLE
+                        || state == Movement.State.ARRIVED || state == Movement.State.BLOCKED) {
+                    goal = next;
+                    agent.movement().moveTo(goal, mode(agent), speed);
+                }
+                return Cognition.Status.RUNNING;
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                if (goal != null) agent.movement().stop();
+                goal = null;
+            }
+        };
+    }
 }
