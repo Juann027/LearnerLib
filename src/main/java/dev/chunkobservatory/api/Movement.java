@@ -234,7 +234,7 @@ public final class Movement {
 
         /** During active routes the runtime schedules this separately from decision cadence. Each work unit is at most one search pop. */
         public State advance(ServerLevel level, int work) {
-            if (goal != null && mode == RouteSearch.Mode.GROUND && deepFluid(mob)) {
+            if (goal != null && mode == RouteSearch.Mode.GROUND && keepsAfloat(mob)) {
                 // A walking body that stepped or was pushed into deep fluid keeps its head up, as
                 // vanilla FloatGoal does, also once arrived or blocked. Sunk to the floor of a pool,
                 // its feet are a full block below the bank, no route starts there and it drowns.
@@ -814,8 +814,18 @@ public final class Movement {
             state = State.IDLE;
         }
 
-        /** True when the mob is in lava or deeper in water than it can stand, where it must keep jumping to stay afloat. */
-        static boolean deepFluid(Mob mob) {
+        /**
+         * True when the library keeps this mob afloat: a walking body that vanilla itself keeps afloat
+         * (its navigation can float, which {@code FloatGoal} sets), in lava or deeper in water than it
+         * can stand. Mobs that walk the bottom such as iron golems, swimmers, flyers and mobs whose
+         * navigation cannot float are left to their own movement; a mod opts a mob out with
+         * {@code mob.getNavigation().setCanFloat(false)} (since 2.2.0).
+         */
+        public static boolean keepsAfloat(Mob mob) {
+            var navigation = mob.getNavigation();
+            if (!navigation.canFloat() || navigation instanceof WaterBoundPathNavigation || mob.isNoGravity()) {
+                return false;
+            }
             return mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold();
         }
 

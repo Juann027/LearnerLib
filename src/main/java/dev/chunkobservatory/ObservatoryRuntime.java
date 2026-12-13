@@ -34,10 +34,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -348,20 +346,10 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         return new Stats(agents.size(), callbacks, nanos, deferred, paths.getQueue().size(), rejected);
     }
 
-    /**
-     * True for a walking body in lava or deeper in water than it can stand. It must keep jumping,
-     * as vanilla FloatGoal does, or it sinks to the floor and drowns. Swimmers and flyers are left
-     * to their own movement.
-     */
-    private static boolean sinks(Mob mob) {
-        return (mob.isInLava() || mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold())
-                && !mob.isNoGravity() && !(mob.getNavigation() instanceof WaterBoundPathNavigation);
-    }
-
     private void floatAll() {
         for (int i = afloat.size() - 1; i >= 0; i--) {
             var agent = afloat.get(i);
-            if (agents.get(agent.mob) != agent || !agent.mob.isAlive() || !sinks(agent.mob)) {
+            if (agents.get(agent.mob) != agent || !agent.mob.isAlive() || !Movement.Driver.keepsAfloat(agent.mob)) {
                 agent.afloat = false;
                 afloat.remove(i);
             } else {
@@ -443,7 +431,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                     var state = agent.movement.advance(agent.level, backlogged && timeBound ? 4 : 12);
                     movementSteps++;
                     boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
-                    if (!agent.afloat && sinks(agent.mob)) {
+                    if (!agent.afloat && Movement.Driver.keepsAfloat(agent.mob)) {
                         // Kept afloat every tick from now on, served or not, or it sinks between serves.
                         agent.afloat = true;
                         afloat.add(agent);
