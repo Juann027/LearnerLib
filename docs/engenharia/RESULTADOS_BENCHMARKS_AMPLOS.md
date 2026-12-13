@@ -54,6 +54,8 @@ Resultado: nenhum afogado em wander e converge com 100, 500 e 1.000 porcos (Scal
 
 Sem água a correção não custa nada medível: contra a build anterior a ela, 500 e 2.000 agentes ficaram com MSPT, IA, objetivos e contatos com parede dentro do ruído (Compare 49039290864, 3 rodadas; converge 2.000 MSPT +1,7%, faixa +1..+7).
 
+Só flutua quem a própria navegação deixa flutuar (`canFloat`, que o `FloatGoal` liga), sem gravidade desligada e sem navegação aquática (`Movement.Driver.keepsAfloat`). Golems de ferro, que andam no fundo na vanilla, e mobs que o mod desligou com `setCanFloat(false)` ficam submersos. Verificação no servidor dedicado (`fluid-float`, commit 0714f92): porco sobe até 4,0 blocos numa poça de 4; golem e porco com flutuação desligada ficam a 0,0 do fundo.
+
 Isso muda o comportamento padrão só na água funda, onde antes o agente morria. Consumidores que mantêm o `FloatGoal` também continuam funcionando (os dois só pedem pulo).
 
 ## Matriz final da etapa contra o PR 5 (pareado)
@@ -72,6 +74,6 @@ Compare 49034505869 (100 a 2.000, 3 rodadas) e 49034421847 (4.000, 2 rodadas), b
 ## Limitações
 
 - A comparação com a vanilla tem uma repetição por cenário.
-- O aumento de tempo de IA entre 2.000 e 4.000 agentes não vem da correção do tempo-limite nem da água: contra o commit anterior a elas, 2.000 agentes ficaram com −3 a −4% (ruído, Compare 49036482922, 3 rodadas). O que sobra vem da correção da curva (wander 2.000 +3,6% quando foi medida) ou da variação entre runners.
+- O aumento de tempo de IA com 2.000 agentes não se repetiu. Contra o PR 5, com 3 rodadas só nessa contagem (Compare 49050543155, 14d2b18): IA wander −1,5% (−3..−1) e converge +1,1% (−1..+3); MSPT −2,4% e −0,8%; p99 wander −11,8%; contatos com parede −32% e −23%; objetivos +1,4% e +0,6%. Investigação encerrada.
 - Em grupo, porcos ainda se sobrepõem mais que na vanilla (ver RESULTADOS_COLISOES.md); espaçamento de formação fica para a etapa de grupos, opt-in.
 - O golem tem contato com parede alto em grupo com 500 agentes (1,20 por bloco).
