@@ -315,6 +315,7 @@ public final class Movement {
                     consecutiveFailures = 0;
                     failure = Failure.NONE;
                     path = known;
+                    index = 0;
                     model.clear();
                     state = State.MOVING;
                     advancePath(level);
@@ -370,6 +371,7 @@ public final class Movement {
                     return state;
                 }
                 path = found;
+                index = 0;
                 model.clear();
                 if (result == RouteSearch.Status.FOUND) {
                     consecutiveFailures = 0;
