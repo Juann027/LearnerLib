@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.Objects;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -45,7 +44,6 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private static final int SIGNAL_CAPACITY = 256;
     private static final int GROUP_CAPACITY = 256;
-    private static final int MAX_AGENTS = 4096;
     private static final int SQUAD_CAPACITY = 256;
     private static final int SQUADS_PER_AGENT = 4;
     /** Consecutive backlogged ticks before far agents are degraded, and clean ticks before recovery. */
@@ -59,8 +57,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     // Stable insertion order coalesces repeated requests and bounds the queue by attached agents.
     private final LinkedHashSet<Managed> wakes = new LinkedHashSet<>();
     private boolean serveWake = true;
-    private final TreeSet<Managed> due = new TreeSet<>(
-            java.util.Comparator.comparingLong((Managed agent) -> agent.due).thenComparingLong(agent -> agent.order));
+    // Ordered by due tick, then by scheduling order (FIFO within a tick).
+    private final DueQueue due = new DueQueue();
     private final Map<ServerLevel, SignalRing> signals = new IdentityHashMap<>();
     private final Map<Group, Evidence.Observation> groups = new HashMap<>();
     private final Map<Group, Squad> squads = new HashMap<>();
@@ -68,6 +66,16 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
     private final ThreadPoolExecutor paths = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(16), task -> new Thread(task, "chunk-observatory-path"));
     private Limits limits = new Limits(2_000_000, 256);
+    private int maxAgents = DEFAULT_MAX_AGENTS;
+    private Adaptive adaptive;
+    /** How far the adaptive limits have moved from {@link #limits} toward the ceiling, 0 to 1. */
+    private double adaptiveLevel;
+    private int quietTicks, cutCooldown;
+    /** Start of the current server tick and a smoothed measure of whole ticks, in nanoseconds. */
+    private long tickStart;
+    private double smoothedTick;
+    /** The last backlogged tick stopped on its time budget rather than its serve limit. */
+    private boolean timeBound;
     long tick;
     private long order;
     private int callbacks;
@@ -112,8 +120,11 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         if (!(mob.level() instanceof ServerLevel level) || level.getServer() != server || mob.isRemoved()) {
             throw new IllegalArgumentException("Mob does not belong to this server");
         }
-        if (agents.containsKey(mob) || agents.size() >= MAX_AGENTS) {
-            throw new IllegalStateException("Agent already attached or capacity reached");
+        if (agents.containsKey(mob)) {
+            throw new IllegalStateException("Agent already attached");
+        }
+        if (agents.size() >= maxAgents) {
+            throw new IllegalStateException("Agent capacity reached (" + maxAgents + " registered agents)");
         }
         var agent = new Managed(mob, level, Objects.requireNonNull(id), Objects.requireNonNull(settings),
                 Objects.requireNonNull(program));
@@ -135,6 +146,18 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         due.remove(agent);
         wakes.remove(agent);
+        if (agent.steering) {
+            // Without a backlog steerAll() may not run for a long time; drop the reference now so
+            // a detached agent and its mob are not kept alive by the steering list.
+            for (int i = 0; i < steeringSize; i++) {
+                if (steering[i] == agent) {
+                    System.arraycopy(steering, i + 1, steering, i, steeringSize - i - 1);
+                    steering[--steeringSize] = null;
+                    break;
+                }
+            }
+            agent.steering = false;
+        }
         try {
             agent.program.stop(agent);
         } catch (RuntimeException failure) {
@@ -191,6 +214,42 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             squads.put(key, squad);
         }
         return squad;
+    }
+
+    @Override public int maxAgents() {
+        checkThread();
+        return maxAgents;
+    }
+
+    @Override public void maxAgents(int maxAgents) {
+        checkThread();
+        if (maxAgents < 1 || maxAgents > MAX_AGENTS_CEILING) {
+            throw new IllegalArgumentException("Agent limit must be 1-" + MAX_AGENTS_CEILING);
+        }
+        this.maxAgents = maxAgents;
+    }
+
+    @Override public Adaptive adaptive() {
+        checkThread();
+        return adaptive;
+    }
+
+    @Override public void adaptive(Adaptive adaptive) {
+        checkThread();
+        this.adaptive = adaptive;
+        adaptiveLevel = 0;
+        quietTicks = 0;
+        cutCooldown = 0;
+        smoothedTick = 0;
+    }
+
+    @Override public Capacity capacity() {
+        checkThread();
+        int waiting = due.countDue(tick);
+        long oldest = !due.isEmpty() && due.first().due <= tick ? tick - due.first().due : 0;
+        return new Capacity(agents.size(), maxAgents, Math.max(0, maxAgents - agents.size()), callbacks, waiting,
+                oldest, callbacks / (double) callbackLimit(), nanos / (double) budgetLimit(), degraded,
+                callbackLimit(), budgetLimit());
     }
 
     @Override public Metrics metrics() {
@@ -302,8 +361,10 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
             return;
         }
         long start = System.nanoTime();
-        while (!due.isEmpty() && due.first().due <= tick && callbacks < limits.maxCallbacks()
-                && System.nanoTime() - start < limits.budgetNanos()) {
+        int callbackLimit = callbackLimit();
+        long budgetLimit = budgetLimit();
+        while (!due.isEmpty() && due.first().due <= tick && callbacks < callbackLimit
+                && System.nanoTime() - start < budgetLimit) {
             Managed agent;
             if (serveWake && !wakes.isEmpty() && wakes.getFirst().wakeTick <= tick) {
                 var oldest = due.first();
@@ -344,7 +405,9 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
                     agent.nextDecision = Math.min(agent.nextDecision, tick + interval);
                 }
                 if (agents.get(agent.mob) == agent) {
-                    var state = agent.movement.advance(agent.level, !backlogged ? 12 : 4);
+                    // Smaller route-search slices only help when time ran out; when the serve
+                    // count ran out, they just spread each search over more waits in the queue.
+                    var state = agent.movement.advance(agent.level, backlogged && timeBound ? 4 : 12);
                     movementSteps++;
                     boolean active = state == Movement.State.MOVING || state == Movement.State.PLANNING;
                     long nextMovement = tick + (backlogged ? 2 : 1);
@@ -357,6 +420,7 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         boolean wasBacklogged = backlogged;
         backlogged = !due.isEmpty() && due.first().due <= tick;
+        timeBound = backlogged && callbacks < callbackLimit;
         if (backlogged) {
             deferred++;
         }
@@ -366,6 +430,62 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
         nanos = System.nanoTime() - start;
         pressure(backlogged);
+        adapt(backlogged && adaptive != null && tick - due.first().due >= adaptive.targetWaitTicks());
+    }
+
+    /** Called when a server tick starts, so whole-tick time can steer the adaptive limits. */
+    void beginServerTick() {
+        tickStart = System.nanoTime();
+    }
+
+    private int callbackLimit() {
+        if (adaptive == null || adaptiveLevel <= 0) {
+            return limits.maxCallbacks();
+        }
+        int ceiling = Math.max(limits.maxCallbacks(), adaptive.ceiling().maxCallbacks());
+        return limits.maxCallbacks() + (int) Math.round(adaptiveLevel * (ceiling - limits.maxCallbacks()));
+    }
+
+    private long budgetLimit() {
+        if (adaptive == null || adaptiveLevel <= 0) {
+            return limits.budgetNanos();
+        }
+        long ceiling = Math.max(limits.budgetNanos(), adaptive.ceiling().budgetNanos());
+        return limits.budgetNanos() + Math.round(adaptiveLevel * (ceiling - limits.budgetNanos()));
+    }
+
+    /**
+     * Additive increase while agents wait past the target and the tick has headroom, a cut by a quarter (then a
+     * short pause) when the smoothed tick passes the target, and a slow return to the base limits
+     * after 40 ticks without waiting agents. The measured tick covers this tick up to the end of
+     * the scheduler's work, which includes the world and entity ticks before it.
+     */
+    private void adapt(boolean waiting) {
+        if (adaptive == null) {
+            return;
+        }
+        if (tickStart != 0) {
+            long elapsed = System.nanoTime() - tickStart;
+            smoothedTick = smoothedTick == 0 ? elapsed : smoothedTick * 0.8 + elapsed * 0.2;
+        }
+        if (cutCooldown > 0) {
+            cutCooldown--;
+        }
+        long target = adaptive.targetTickNanos();
+        if (smoothedTick > target) {
+            if (cutCooldown == 0 && adaptiveLevel > 0) {
+                adaptiveLevel = adaptiveLevel < 0.02 ? 0 : adaptiveLevel * 0.75;
+                cutCooldown = 5;
+            }
+            quietTicks = 0;
+        } else if (waiting) {
+            quietTicks = 0;
+            if (cutCooldown == 0 && smoothedTick < target * 0.85) {
+                adaptiveLevel = Math.min(1, adaptiveLevel + 1 / 64.0);
+            }
+        } else if (++quietTicks > 40) {
+            adaptiveLevel = Math.max(0, adaptiveLevel - 1 / 128.0);
+        }
     }
 
     /** Time spent in {@link #steerAll}, its calls and the agents it visited; only grow (diagnostics). */
@@ -466,6 +586,146 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         }
     }
 
+    /**
+     * Indexed binary min-heap of agents by (due, order). It serves agents in exactly the order the
+     * previous {@code TreeSet} with the same comparator did, since order values are unique, without
+     * allocating a tree node per scheduling or comparing through lambdas.
+     */
+    private final class DueQueue {
+        private Managed[] heap = new Managed[64];
+        private int size;
+
+        boolean isEmpty() {
+            return size == 0;
+        }
+
+        Managed first() {
+            if (size == 0) {
+                throw new java.util.NoSuchElementException();
+            }
+            return heap[0];
+        }
+
+        Managed pollFirst() {
+            if (size == 0) {
+                return null;
+            }
+            var first = heap[0];
+            removeAt(0);
+            return first;
+        }
+
+        void add(Managed agent) {
+            if (agent.queued >= 0) {
+                throw new IllegalStateException("Agent already queued");
+            }
+            if (size == heap.length) {
+                heap = Arrays.copyOf(heap, size * 2);
+            }
+            heap[size] = agent;
+            agent.queued = size;
+            up(size++);
+        }
+
+        boolean remove(Managed agent) {
+            int index = agent.queued;
+            if (index < 0 || index >= size || heap[index] != agent) {
+                return false;
+            }
+            removeAt(index);
+            return true;
+        }
+
+        private void removeAt(int index) {
+            var removed = heap[index];
+            removed.queued = -1;
+            var last = heap[--size];
+            heap[size] = null;
+            if (index < size) {
+                heap[index] = last;
+                last.queued = index;
+                down(index);
+                if (heap[index] == last) {
+                    up(index);
+                }
+            }
+        }
+
+        private static boolean before(Managed a, Managed b) {
+            return a.due < b.due || (a.due == b.due && a.order < b.order);
+        }
+
+        private void up(int index) {
+            var agent = heap[index];
+            while (index > 0) {
+                int parent = (index - 1) >>> 1;
+                var above = heap[parent];
+                if (!before(agent, above)) {
+                    break;
+                }
+                heap[index] = above;
+                above.queued = index;
+                index = parent;
+            }
+            heap[index] = agent;
+            agent.queued = index;
+        }
+
+        private void down(int index) {
+            var agent = heap[index];
+            int half = size >>> 1;
+            while (index < half) {
+                int child = 2 * index + 1;
+                int right = child + 1;
+                if (right < size && before(heap[right], heap[child])) {
+                    child = right;
+                }
+                var below = heap[child];
+                if (!before(below, agent)) {
+                    break;
+                }
+                heap[index] = below;
+                below.queued = index;
+                index = child;
+            }
+            heap[index] = agent;
+            agent.queued = index;
+        }
+
+        /** Agents due at or before {@code tick}; visits only those and their direct children. */
+        int countDue(long tick) {
+            if (size == 0) {
+                return 0;
+            }
+            int count = 0;
+            int[] stack = new int[32];
+            int top = 0;
+            stack[top++] = 0;
+            while (top > 0) {
+                int index = stack[--top];
+                if (heap[index].due > tick) {
+                    continue;
+                }
+                count++;
+                int child = 2 * index + 1;
+                if (top + 2 > stack.length) {
+                    stack = Arrays.copyOf(stack, stack.length * 2);
+                }
+                if (child < size) stack[top++] = child;
+                if (child + 1 < size) stack[top++] = child + 1;
+            }
+            return count;
+        }
+
+        void clear() {
+            for (int i = 0; i < size; i++) {
+                heap[i].queued = -1;
+                heap[i] = null;
+            }
+            size = 0;
+        }
+    }
+
     private void schedule(Managed agent, long time) {
         due.remove(agent);
         agent.due = time;
@@ -515,6 +775,8 @@ final class ObservatoryRuntime implements Observatory, AutoCloseable {
         long cursor;
         long due;
         long order;
+        /** Position in {@link #due}, or -1 when not queued. */
+        int queued = -1;
         long localTick;
         long nextDecision;
         long wakeTick;

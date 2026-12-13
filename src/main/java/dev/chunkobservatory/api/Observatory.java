@@ -31,6 +31,50 @@ public interface Observatory {
         }
     }
     record Stats(int agents, int callbacks, long nanos, long deferredTicks, int queuedRoutes, long rejectedRoutes) {}
+
+    /** Registered-agent limit used when nothing configures another one (since 2.2.0). */
+    int DEFAULT_MAX_AGENTS = 4096;
+    /**
+     * Highest registered-agent limit a runtime accepts (since 2.2.0). Every queue the scheduler keeps
+     * is bounded by the number of registered agents, so this also bounds them.
+     */
+    int MAX_AGENTS_CEILING = 65_536;
+
+    /**
+     * Scheduler load right now (since 2.2.0). {@code registered} counts attached agents; {@code served}
+     * counts agents the last scheduler tick actually ran, which is bounded by {@link Limits}.
+     * {@code waiting} counts agents already due that the last tick left for later and
+     * {@code oldestWait} the ticks the longest of them has waited. {@code callbackUse} and
+     * {@code budgetUse} are the last tick's share of its callback and time limits (above 1 when one
+     * callback overran the budget). {@code freeSlots} is how many more agents may register.
+     */
+    record Capacity(int registered, int maxAgents, int freeSlots, int served, int waiting, long oldestWait,
+                    double callbackUse, double budgetUse, boolean degraded, int callbackLimit, long budgetLimit) {}
+
+    /**
+     * Opt-in adaptive limits (since 2.2.0). While the agent that has waited longest has waited at
+     * least {@code targetWaitTicks} past its due tick, and the measured server tick stays below
+     * 85% of {@code targetTickNanos}, the scheduler raises its per-tick limits step by step from
+     * {@link #limits()} toward {@code ceiling}. When the tick goes over the target it cuts them by
+     * a quarter; when waits stay short it lowers them slowly back toward {@link #limits()}.
+     * Off unless set.
+     */
+    record Adaptive(Limits ceiling, long targetTickNanos, int targetWaitTicks) {
+        public Adaptive {
+            java.util.Objects.requireNonNull(ceiling);
+            if (targetTickNanos < 1_000_000 || targetTickNanos > 200_000_000) {
+                throw new IllegalArgumentException("Target tick must be 1-200 ms");
+            }
+            if (targetWaitTicks < 1 || targetWaitTicks > 100) {
+                throw new IllegalArgumentException("Target wait must be 1-100 ticks");
+            }
+        }
+
+        public Adaptive(Limits ceiling, long targetTickNanos) {
+            this(ceiling, targetTickNanos, 3);
+        }
+    }
+
     /**
      * Scheduler counters since server start (since 2.2.0). {@code decisions} counts completed program
      * ticks, {@code movementSteps} driver advances; {@code callbacks} in {@link Stats} counts both.
@@ -132,6 +176,35 @@ public interface Observatory {
     Limits limits();
     void limits(Limits limits);
     Stats stats();
+
+    /** Most agents that may be registered at once (since 2.2.0); {@link #DEFAULT_MAX_AGENTS} unless changed. */
+    default int maxAgents() {
+        return DEFAULT_MAX_AGENTS;
+    }
+
+    /**
+     * Changes the registered-agent limit, from 1 to {@link #MAX_AGENTS_CEILING} (since 2.2.0). Lowering
+     * it below the current count detaches nobody; new attachments are refused until the count drops
+     * under the limit. Per-tick work stays bounded by {@link #limits()} whatever this limit is.
+     */
+    default void maxAgents(int maxAgents) {
+        throw new UnsupportedOperationException("This runtime has a fixed agent limit");
+    }
+
+    /** Adaptive limits, or null when off (since 2.2.0). */
+    default Adaptive adaptive() {
+        return null;
+    }
+
+    /** Turns adaptive limits on, or off with null (since 2.2.0). */
+    default void adaptive(Adaptive adaptive) {
+        throw new UnsupportedOperationException("Adaptive limits are not supported by this runtime");
+    }
+
+    /** Scheduler load right now (since 2.2.0). */
+    default Capacity capacity() {
+        throw new UnsupportedOperationException("Capacity is not reported by this runtime");
+    }
 
     /** Scheduler metrics (since 2.2.0). */
     default Metrics metrics() {

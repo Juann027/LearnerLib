@@ -26,6 +26,10 @@ METRICS = [
     ("chunk_lookups", "Chunk lookups"), ("chunk_hits", "Chunk hits"),
     ("steer_ms", "Steer ms"), ("steer_visited", "Steer visits"), ("steered", "Steered"),
     ("plan_evals", "Plan evals"), ("reval_lookups", "Reval lookups"), ("reval_evals", "Reval evals"),
+    ("decisions", "Decisions"), ("late_serves", "Late serves"), ("deferred_ticks", "Backlogged ticks"),
+    ("dec_p10", "Decisions p10/agent"), ("starved", "Agents without decision"),
+    ("arrive_p50", "Arrival ticks p50"), ("arrive_p95", "Arrival ticks p95"),
+    ("waiting_mean", "Due agents left per tick"), ("oldest_wait", "Longest wait ticks"), ("retained_mb", "Retained heap MB"), ("serve_limit_mean", "Serve limit per tick"),
 ]
 
 

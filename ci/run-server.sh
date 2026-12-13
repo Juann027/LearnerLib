@@ -17,6 +17,12 @@ cd "$repo_root"
 mkdir -p run "$(dirname "$log_file")"
 rm -rf run/world
 cp ci/server.properties run/server.properties
+# Large benchmark scenarios run the server faster than real time with ticks slower than its target,
+# so vanilla's tick lag keeps growing until its hang watchdog fires. OBS_MAX_TICK_TIME=-1 turns the
+# watchdog off for those runs; the timeout above still ends a run that really hangs.
+if [ -n "${OBS_MAX_TICK_TIME:-}" ]; then
+    echo "max-tick-time=$OBS_MAX_TICK_TIME" >> run/server.properties
+fi
 echo "eula=true" > run/eula.txt
 
 status=0

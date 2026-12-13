@@ -42,6 +42,7 @@ jobs:
       OBS_WORK_PHASES: learnerlib
       OBS_BENCH_COUNTS: ${{ github.event.inputs.counts || '25,100,250,500,1000' }}
       ROUNDS: ${{ github.event.inputs.rounds || '4' }}
+      OBS_MAX_TICK_TIME: "-1"
     steps:
       - uses: actions/checkout@v4
         with:
