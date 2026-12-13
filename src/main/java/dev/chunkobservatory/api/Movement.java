@@ -587,8 +587,9 @@ public final class Movement {
                 shortcut = false;
                 waypointTimeout = 12;
                 // A climb or a descent along a wall moves about 0.2 blocks a tick: allow for it.
+                // Only profiles that climb get the extra time; others keep the 2.2.0 timeout.
                 int rise = Math.abs(next.getY() - mob.getBlockY());
-                if (rise > 1) {
+                if (model.climb > 0 && rise > 1) {
                     waypointTimeout += rise * 8;
                 }
                 int end = index;
