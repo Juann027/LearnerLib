@@ -22,7 +22,7 @@ comando, commit e ambiente), o que foi **estimado** e o que é **teórico**.
 ## Checkpoint da 2.2.0 consolidada
 
 O ramo `phase/2.2.0-adaptive-intelligence` reúne os PRs 2 a 7 (navegação, chunks por tick, TerrainModel,
-scheduler, colisões, benchmarks amplos e squads). A tag `checkpoint/2.2.0-consolidada` marca esse ponto; não é
+scheduler, colisões, benchmarks amplos e squads). O ramo `checkpoint/2.2.0-consolidada` (commit b57cce0, sem novos commits) marca esse ponto; não é
 uma release nem muda a versão. Padrões preservados: scheduler adaptativo desligado, limite de 4096 agentes,
 squads com `EXACT_SHARED`, flutuação só para mobs cuja navegação flutua. `main` continua na 2.1.7.
 
