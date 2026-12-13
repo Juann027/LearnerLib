@@ -338,7 +338,7 @@ public final class Squad {
             int exit = -1, exitDistance = Integer.MAX_VALUE;
             for (int i = join; i < nodes.size(); i++) {
                 int d = chebyshev(nodes.get(i), goal);
-                if (d < exitDistance) {
+                if (d <= exitDistance) {
                     exit = i;
                     exitDistance = d;
                 }
