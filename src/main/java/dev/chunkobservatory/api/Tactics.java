@@ -950,4 +950,38 @@ public final class Tactics {
         return new Cognition.Choice<>(agent -> agent.adaptation().adjust(key, score.applyAsDouble(agent), agent.now()),
                 recorded);
     }
+
+    // ---------------------------------------------------------------- trails
+
+    /**
+     * Wraps an objective so the agent leaves itself a temporary trail (since 2.3.0-dev): every
+     * {@code interval} ticks of decisions it remembers where it stands as {@link SpatialMemory.Kind#VISITED}
+     * (source PERCEIVED) for {@code lifetime} ticks. {@link SpatialMemory#clusters} over VISITED then
+     * shows the creature's own territory and usual paths, built only from where it has been.
+     * Nearby visits merge, so a creature that stays put uses one entry.
+     */
+    public static Cognition.Action<Observatory.Agent> trail(Cognition.Action<Observatory.Agent> objective, int interval,
+                                                           int lifetime) {
+        Objects.requireNonNull(objective);
+        if (interval < 1 || interval > 1_200 || lifetime < 1 || lifetime > SpatialMemory.MAX_LIFETIME) {
+            throw new IllegalArgumentException("Invalid trail settings");
+        }
+        return new Cognition.Action<>() {
+            private long next = Long.MIN_VALUE;
+
+            @Override public Cognition.Status tick(Observatory.Agent agent) {
+                long now = agent.now();
+                if (now >= next) {
+                    next = now + interval;
+                    agent.memory().remember(SpatialMemory.Kind.VISITED, agent.level().dimension(),
+                            agent.mob().blockPosition(), SpatialMemory.Source.PERCEIVED, 0.5, now, lifetime);
+                }
+                return objective.tick(agent);
+            }
+
+            @Override public void stop(Observatory.Agent agent) {
+                objective.stop(agent);
+            }
+        };
+    }
 }
