@@ -90,6 +90,7 @@ public final class SteeringSuite {
         checks.add(new ChunkDowngrade(spawnBase.offset(0, 0, 128)));
         checks.add(new DeferredSteering(spawnBase.offset(160, 0, 0)));
         checks.add(new FluidFloat(spawnBase.offset(0, 0, 192)));
+        checks.add(new SquadRing(spawnBase.offset(0, 0, 512)));
     }
 
     @SubscribeEvent
@@ -645,6 +646,114 @@ public final class SteeringSuite {
         @Override void finish() {
             agents.forEach(Observatory.Agent::detach);
             mobs.forEach(Mob::discard);
+        }
+    }
+
+    /**
+     * Demo: a squad surrounds a spot without sharing routes. A scout calls for help at a point; four
+     * helpers read the call from the squad board, each claims a numbered "ring" slot and walks to its
+     * own point on a ring around the call with its own route search. Coordination costs one call and
+     * four claims, not messages between every pair.
+     */
+    private static final class SquadRing extends Check {
+        static final ResourceLocation SQUAD = ResourceLocation.fromNamespaceAndPath("chunkobservatory", "demo_ring");
+        final BlockPos o;
+        Observatory api;
+        final List<Pig> pigs = new ArrayList<>();
+        final List<Observatory.Agent> agents = new ArrayList<>();
+        final int[] slots = {-1, -1, -1, -1};
+        final Vec3[] points = new Vec3[4];
+        final boolean[] heard = new boolean[4];
+        Squad squad;
+
+        SquadRing(BlockPos o) {
+            super("squad-ring");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            force(overworld, o.offset(-4, 0, -4), o.offset(24, 0, 24), true);
+            fill(overworld, o.offset(-1, -4, -1), o.offset(21, 4, 21), Blocks.STONE.defaultBlockState());
+            fill(overworld, o.offset(0, 0, 0), o.offset(20, 3, 20), Blocks.AIR.defaultBlockState());
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            var call = Vec3.atBottomCenterOf(o.offset(12, 0, 10));
+            var scout = pig(overworld, o.offset(17, 0, 17));
+            var scoutAgent = api.attach(scout, ID, Observatory.Settings.STANDARD, new Cognition.Action<>() {
+                boolean called;
+                @Override public Cognition.Status tick(Observatory.Agent a) {
+                    if (!called) {
+                        called = true;
+                        a.squad(SQUAD).distress(call, null, 1.0, a.now(), 1_200);
+                    }
+                    return Cognition.Status.RUNNING;
+                }
+            });
+            if (scoutAgent == null) throw new AssertionError("Could not attach scout");
+            pigs.add(scout);
+            agents.add(scoutAgent);
+            squad = scoutAgent.squad(SQUAD).squad();
+            squad.routeSharing(Squad.RouteSharing.INDEPENDENT);
+            for (int i = 0; i < 4; i++) {
+                final int index = i;
+                var helper = pig(overworld, o.offset(2, 0, 4 + i * 3));
+                var agent = api.attach(helper, ID, Observatory.Settings.STANDARD, new Cognition.Action<>() {
+                    BlockPos goal;
+                    @Override public Cognition.Status tick(Observatory.Agent a) {
+                        var member = a.squad(SQUAD);
+                        var calls = member.calls(a.now());
+                        if (calls.isEmpty()) return Cognition.Status.RUNNING;
+                        heard[index] = true;
+                        var where = calls.getFirst().where();
+                        if (!member.claim("ring", 4, a.now(), 200)) return Cognition.Status.RUNNING;
+                        int slot = member.slot("ring", a.now());
+                        slots[index] = slot;
+                        points[index] = Tactics.ringPoint(where, where.add(1, 0, 0), slot, 4, 3);
+                        var next = BlockPos.containing(points[index]);
+                        if (!next.equals(goal)) {
+                            goal = next;
+                            a.movement().moveTo(goal, RouteSearch.Mode.GROUND, 1.0);
+                        }
+                        return Cognition.Status.RUNNING;
+                    }
+                });
+                if (agent == null) throw new AssertionError("Could not attach helper " + i);
+                pigs.add(helper);
+                agents.add(agent);
+            }
+        }
+
+        @Override boolean tick() {
+            if (ticks < 40) return false;
+            int there = 0;
+            for (int i = 0; i < 4; i++) {
+                var pig = pigs.get(i + 1);
+                if (points[i] != null && pig.position().distanceToSqr(points[i].x, pig.getY(), points[i].z) <= 1.5 * 1.5) {
+                    there++;
+                }
+            }
+            if (there < 4 && ticks < 900) return false;
+            double closest = Double.MAX_VALUE;
+            for (int i = 1; i < pigs.size(); i++) {
+                for (int j = i + 1; j < pigs.size(); j++) {
+                    closest = Math.min(closest, pigs.get(i).position().distanceTo(pigs.get(j).position()));
+                }
+            }
+            var distinct = java.util.Arrays.stream(slots).filter(slot -> slot >= 0).distinct().count();
+            var traffic = squad.traffic();
+            boolean allHeard = heard[0] && heard[1] && heard[2] && heard[3];
+            report(there == 4 && distinct == 4 && allHeard && closest >= 2.5 && traffic.routesShared() == 0,
+                    "arrived=%d/4 slots=%d,%d,%d,%d heard=%s closest=%.2f routesShared=%d ticks=%d",
+                    there, slots[0], slots[1], slots[2], slots[3], allHeard, closest, traffic.routesShared(), ticks);
+            return true;
+        }
+
+        @Override void finish() {
+            agents.forEach(Observatory.Agent::detach);
+            pigs.forEach(Mob::discard);
+            force(overworld, o.offset(-4, 0, -4), o.offset(24, 0, 24), false);
         }
     }
 }
