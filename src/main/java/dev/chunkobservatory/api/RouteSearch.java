@@ -59,6 +59,8 @@ public final class RouteSearch {
     private final boolean exclusiveGroundLayers;
     private final boolean diagonalGround;
     private final int maxDrop;
+    /** Highest rise of one ground move for climbing profiles; 1 otherwise (since 2.3.0-dev). */
+    private final int maxRise;
     private int expanded;
     // Node storage: position, accumulated cost, cost plus heuristic and parent index.
     private BlockPos[] positions = new BlockPos[64];
@@ -93,7 +95,15 @@ public final class RouteSearch {
     RouteSearch(Mode mode, BlockPos start, BlockPos goal, ToIntFunction<BlockPos> terrain,
                 BiPredicate<BlockPos, BlockPos> edgeAllowed, int limit, boolean exclusiveGroundLayers, boolean diagonals,
                 int maxDrop) {
+        this(mode, start, goal, terrain, edgeAllowed, limit, exclusiveGroundLayers, diagonals, maxDrop, 1);
+    }
+
+    /** {@code maxRise} above one lets ground expansion look up a wall for a climbing profile. */
+    RouteSearch(Mode mode, BlockPos start, BlockPos goal, ToIntFunction<BlockPos> terrain,
+                BiPredicate<BlockPos, BlockPos> edgeAllowed, int limit, boolean exclusiveGroundLayers, boolean diagonals,
+                int maxDrop, int maxRise) {
         this.maxDrop = Math.clamp(maxDrop, 1, 16);
+        this.maxRise = Math.clamp(maxRise, 1, 16);
         this.mode = Objects.requireNonNull(mode);
         this.exclusiveGroundLayers = exclusiveGroundLayers;
         this.diagonalGround = diagonals && mode == Mode.GROUND;
@@ -154,6 +164,14 @@ public final class RouteSearch {
             boolean levelEdge = offer(current, next);
             if (mode == Mode.GROUND && status == Status.SEARCHING && (!exclusiveGroundLayers || !levelEdge)) {
                 boolean upperEdge = offer(current, next.above());
+                // Climbing profiles: the first surface higher up the wall; the edge rule checks the face.
+                for (int rise = 2; rise <= maxRise && !upperEdge && status == Status.SEARCHING; rise++) {
+                    var above = next.above(rise);
+                    upperEdge = offer(current, above);
+                    if (!upperEdge && terrain.applyAsInt(above) > 0) {
+                        break;
+                    }
+                }
                 if (status == Status.SEARCHING && (!exclusiveGroundLayers || !upperEdge)) {
                     boolean landed = offer(current, next.below());
                     // Deeper landings: the edge rule verifies the whole fall column and the drop limit.
@@ -185,6 +203,11 @@ public final class RouteSearch {
         boolean diagonal = diagonalGround && next.getX() != origin.getX() && next.getZ() != origin.getZ();
         int step = diagonalGround ? (diagonal ? 14 : 10) : 1;
         int cost = costs[from] + Math.min(edge, 255) * step;
+        int rise = next.getY() - origin.getY();
+        if (rise > 1) {
+            // Only climbing profiles rise more than one block in a move; climbing is slower than walking.
+            cost += (rise - 1) * 2 * step;
+        }
         long key = next.asLong();
         int known = best.get(key);
         // A diagonal that cannot improve the node changes nothing and its result is unused, so its

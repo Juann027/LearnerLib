@@ -2,6 +2,7 @@ package dev.chunkobservatory.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -310,6 +311,40 @@ class TerrainModelTest {
         assertTrue(model.cost(3, 64, 0) > 0, "planning cache");
         model.caching(false);
         assertEquals(0, model.cost(3, 64, 0), "live revalidation sees the new block");
+    }
+
+    @Test void climbingProfilesScaleGrippableWalls() {
+        var world = new FakeVolume();
+        for (int y = 64; y <= 67; y++) {
+            world.set(1, y, 0, Blocks.STONE.defaultBlockState());
+        }
+        var floor = new BlockPos(0, 64, 0);
+        var top = new BlockPos(1, 68, 0);
+        var climber = PIG.withClimbing(NavigationProfile.Climbing.of(6));
+        assertTrue(ground(world, climber).edge(floor, top), "four blocks up a stone face");
+        assertFalse(ground(world, PIG).edge(floor, top), "profiles without climbing never scale walls");
+        assertFalse(ground(world, PIG.withClimbing(NavigationProfile.Climbing.of(3))).edge(floor, top), "height limit");
+        var slippery = climber.withClimbing(climber.climbing().withGrip(state -> !state.is(Blocks.STONE)));
+        assertFalse(ground(world, slippery).edge(floor, top), "the face must pass the grip test");
+        assertFalse(ground(world, climber).edge(top, new BlockPos(2, 64, 0)), "four blocks down is past the safe drop");
+        var descender = climber.withClimbing(climber.climbing().withDescent(6));
+        assertTrue(ground(world, descender).edge(top, new BlockPos(2, 64, 0)), "controlled descent along the face");
+
+        var route = new RouteSearch(RouteSearch.Mode.GROUND, new BlockPos(-3, 64, 0), top,
+                pos -> ground(world, climber).cost(pos.getX(), pos.getY(), pos.getZ()), ground(world, climber)::edge,
+                2048, true, false, 3, 6);
+        assertEquals(RouteSearch.Status.FOUND, route.advance(500));
+        var walker = search(ground(world, PIG), new BlockPos(-3, 64, 0), top, false);
+        assertNotEquals(RouteSearch.Status.FOUND, walker.advance(500), "walkers cannot reach the pillar top");
+
+        world.set(1, 66, 0, Blocks.AIR.defaultBlockState());
+        assertFalse(ground(world, climber).edge(floor, top), "a gap in the face breaks the climb");
+    }
+
+    @Test void legacyConstructorHasNoClimbing() {
+        assertEquals(null, PIG.climbing());
+        assertEquals(PIG.safeDrop(), PIG.descentLimit());
+        assertEquals(PIG, PIG.withClimbing(null));
     }
 
     static RouteSearch search(TerrainModel model, BlockPos start, BlockPos goal, boolean diagonal) {

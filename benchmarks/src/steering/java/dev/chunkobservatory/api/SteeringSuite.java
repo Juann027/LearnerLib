@@ -90,6 +90,7 @@ public final class SteeringSuite {
         checks.add(new ChunkDowngrade(spawnBase.offset(0, 0, 128)));
         checks.add(new DeferredSteering(spawnBase.offset(160, 0, 0)));
         checks.add(new FluidFloat(spawnBase.offset(0, 0, 192)));
+        checks.add(new WallClimb(spawnBase.offset(0, 0, 256)));
     }
 
     @SubscribeEvent
@@ -639,6 +640,86 @@ public final class SteeringSuite {
             report(!dead[0] && maxY[0] >= 2.8 && maxY[1] <= 0.6 && maxY[2] <= 0.6,
                     "pig maxY=%.2f golem maxY=%.2f optedOut maxY=%.2f dead=%s/%s/%s",
                     maxY[0], maxY[1], maxY[2], dead[0], dead[1], dead[2]);
+            return true;
+        }
+
+        @Override void finish() {
+            agents.forEach(Observatory.Agent::detach);
+            mobs.forEach(Mob::discard);
+        }
+    }
+
+    /**
+     * A spider whose profile climbs reaches the top of a four-block pillar; a spider with the derived
+     * profile (no climbing) and a pig given the same climbing profile (whose body cannot climb) do not.
+     */
+    private static final class WallClimb extends Check {
+        final BlockPos o;
+        Observatory api;
+        final List<Mob> mobs = new ArrayList<>();
+        final List<Observatory.Agent> agents = new ArrayList<>();
+        final double[] maxY = new double[3];
+        final Movement.State[] states = new Movement.State[3];
+
+        WallClimb(BlockPos o) {
+            super("wall-climb");
+            this.o = o;
+        }
+
+        @Override void prepare() {
+            force(overworld, o.offset(-8, 0, -8), o.offset(24, 0, 24), true);
+            fill(overworld, o.offset(-2, -2, -2), o.offset(18, -1, 18), Blocks.STONE.defaultBlockState());
+            fill(overworld, o.offset(-2, 0, -2), o.offset(18, 10, 18), Blocks.AIR.defaultBlockState());
+            fill(overworld, o.offset(10, 0, 4), o.offset(13, 3, 11), Blocks.STONE.defaultBlockState());
+        }
+
+        private Mob spider(BlockPos at) {
+            var spider = EntityType.SPIDER.create(overworld);
+            spider.goalSelector.removeAllGoals(goal -> true);
+            spider.targetSelector.removeAllGoals(goal -> true);
+            spider.setPersistenceRequired();
+            spider.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            if (!overworld.addFreshEntity(spider)) throw new AssertionError("Could not spawn spider");
+            return spider;
+        }
+
+        @Override void start() {
+            api = Observatory.get(server);
+            mobs.add(spider(o.offset(3, 0, 5)));
+            mobs.add(spider(o.offset(3, 0, 10)));
+            mobs.add(pig(overworld, o.offset(6, 0, 8)));
+            var climbing = NavigationProfile.Climbing.of(6);
+            BlockPos[] goals = {o.offset(12, 4, 5), o.offset(12, 4, 10), o.offset(11, 4, 8)};
+            for (int i = 0; i < mobs.size(); i++) {
+                int index = i;
+                var agent = api.attach(mobs.get(i), ID, Observatory.Settings.STANDARD, new Cognition.Action<>() {
+                    boolean sent;
+                    @Override public Cognition.Status tick(Observatory.Agent a) {
+                        if (!sent) {
+                            sent = true;
+                            if (index != 1) {
+                                a.movement().profile(NavigationProfile.of(a.mob()).withClimbing(climbing));
+                            }
+                            a.movement().moveTo(goals[index], RouteSearch.Mode.GROUND, 1.0);
+                        }
+                        states[index] = a.movement().state();
+                        return Cognition.Status.RUNNING;
+                    }
+                });
+                if (agent == null) throw new AssertionError("Could not attach " + mobs.get(i));
+                agents.add(agent);
+            }
+        }
+
+        @Override boolean tick() {
+            for (int i = 0; i < mobs.size(); i++) {
+                maxY[i] = Math.max(maxY[i], mobs.get(i).getY() - o.getY());
+            }
+            if (ticks < 240) return false;
+            boolean climbed = mobs.get(0).isAlive() && maxY[0] >= 3.9;
+            report(climbed && maxY[1] <= 1.2 && maxY[2] <= 1.3,
+                    "climber maxY=%.2f state=%s plain maxY=%.2f state=%s pig maxY=%.2f state=%s",
+                    maxY[0], states[0], maxY[1], states[1], maxY[2], states[2]);
             return true;
         }
 

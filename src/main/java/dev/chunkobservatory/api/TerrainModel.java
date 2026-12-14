@@ -49,6 +49,11 @@ final class TerrainModel {
     final double step;
     final double jump;
     final int maxDrop;
+    /** Highest climb in blocks, 0 when the profile cannot climb (since 2.3.0-dev). */
+    final int climb;
+    /** Deepest descent accepted along a grippable face, at least {@link #maxDrop}. */
+    final int descent;
+    private final Predicate<BlockState> grip;
     final boolean doors;
     final Predicate<BlockPos> doorPermission;
     final Mob mob;
@@ -86,6 +91,10 @@ final class TerrainModel {
         this.step = profile.stepHeight();
         this.jump = profile.canJump() ? Math.max(profile.stepHeight(), profile.jumpHeight()) : profile.stepHeight();
         this.maxDrop = profile.safeDrop();
+        var climbing = mode == RouteSearch.Mode.GROUND ? profile.climbing() : null;
+        this.climb = climbing == null ? 0 : climbing.height();
+        this.descent = climbing == null ? maxDrop : profile.descentLimit();
+        this.grip = climbing == null ? null : climbing.grip();
         this.doorPermission = profile.doorPermission();
         this.doors = doorPermission != null && mode == RouteSearch.Mode.GROUND;
         this.mob = mob;
@@ -343,8 +352,16 @@ final class TerrainModel {
             return sweep(from, to, Math.max(a, b)) && verticalClear(from, a, b) && verticalClear(to, b, a);
         }
         double rise = b - a;
-        if (rise > jump + EPSILON || -rise > maxDrop + EPSILON) {
-            return false;
+        if (rise > jump + EPSILON) {
+            // A climber goes up the face of the higher column, which must be grippable all the way up.
+            if (rise > climb + EPSILON || !face(to, a, b)) {
+                return false;
+            }
+        } else if (-rise > maxDrop + EPSILON) {
+            // Deeper than a safe fall only along a grippable face, for profiles that allow it.
+            if (-rise > descent + EPSILON || !face(from, b, a)) {
+                return false;
+            }
         }
         double top = Math.max(a, b);
         if (!sweep(from, to, top)) {
@@ -352,6 +369,37 @@ final class TerrainModel {
         }
         // The source column needs headroom to climb; the target column needs a clear fall.
         return verticalClear(from, a, top) && verticalClear(to, b, top);
+    }
+
+    /**
+     * Whether every block layer between {@code low} and {@code high} has a grippable block with a
+     * collision shape under the body's footprint at {@code wall}, so a climber keeps contact all the way.
+     */
+    private boolean face(BlockPos wall, double low, double high) {
+        if (grip == null) {
+            return false;
+        }
+        double cx = wall.getX() + 0.5 + offset;
+        double cz = wall.getZ() + 0.5 + offset;
+        int x0 = floorInt(cx - halfWidth + EPSILON), x1 = floorInt(cx + halfWidth - EPSILON);
+        int z0 = floorInt(cz - halfWidth + EPSILON), z1 = floorInt(cz + halfWidth - EPSILON);
+        int y1 = floorInt(high - EPSILON);
+        for (int by = floorInt(low + EPSILON); by <= y1; by++) {
+            boolean held = false;
+            for (int bx = x0; bx <= x1 && !held; bx++) {
+                for (int bz = z0; bz <= z1 && !held; bz++) {
+                    if (!volume.available(bx, bz)) {
+                        return false;
+                    }
+                    var state = state(bx, by, bz);
+                    held = !state.isAir() && grip.test(state) && !shape(state, bx, by, bz).isEmpty();
+                }
+            }
+            if (!held) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean verticalClear(BlockPos node, double floor, double top) {
