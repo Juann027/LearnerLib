@@ -224,6 +224,11 @@ public final class Movement {
             this.penalty = penalty;
         }
 
+        /** The planner's cost penalty, or null; for tactics that add to it and restore it. */
+        ToIntFunction<BlockPos> penaltyFunction() {
+            return penalty;
+        }
+
         /**
          * Shares routes with other drivers (since 2.2.0). Before searching, the driver asks for a
          * recent route to the same goal from an adjacent start; after a successful search it offers

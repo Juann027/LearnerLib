@@ -7,7 +7,9 @@ import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
@@ -109,6 +111,7 @@ public final class TerrainSuite {
         checks.add(new Dig(base.offset(0, 0, 64)));
         checks.add(new Bridge(base.offset(0, 0, 96)));
         checks.add(new Pillar(base.offset(0, 0, 128)));
+        checks.add(new Stalk(base.offset(0, 0, 160)));
     }
 
     @SubscribeEvent
@@ -348,6 +351,96 @@ public final class TerrainSuite {
 
         @Override void finish(boolean timedOut) {
             report(!timedOut, "ticks=%d placed=%d", ticks, TerrainWork.totalPlaced);
+        }
+    }
+    /**
+     * A zombie stalks a walking pig that it only knows through its own vision. Halfway the pig stops and
+     * turns to face the zombie for six seconds: the zombie must notice that it is watched and hide or
+     * freeze, then close in from behind once the pig walks on and stops.
+     */
+    private static final class Stalk extends Check {
+        Pig pig;
+        Movement.Driver pigDriver;
+        Observatory.Agent agent;
+        Tactics.Stalker stalker;
+        Cognition.Status result;
+        final java.util.EnumSet<Tactics.StalkPhase> phases = java.util.EnumSet.noneOf(Tactics.StalkPhase.class);
+        double turnStart = -1, turnEnd = -1;
+        BlockPos pigGoal;
+
+        Stalk(BlockPos o) {
+            super("stalk", o);
+        }
+
+        @Override void prepare() {
+            fill(o.offset(-2, -1, -2), o.offset(46, -1, 14), STONE);
+            for (var column : List.of(o.offset(12, 0, 3), o.offset(16, 0, 9), o.offset(22, 0, 3), o.offset(28, 0, 9))) {
+                fill(column, column.above(2), STONE);
+            }
+            pig = EntityType.PIG.create(level);
+            pig.goalSelector.removeAllGoals(goal -> true);
+            pig.targetSelector.removeAllGoals(goal -> true);
+            pig.setPersistenceRequired();
+            var start = Vec3.atBottomCenterOf(o.offset(10, 0, 6));
+            pig.moveTo(start.x, start.y, start.z, -90, 0);
+            if (!level.addFreshEntity(pig)) throw new AssertionError("Could not spawn pig");
+            pigDriver = new Movement.Driver(pig);
+            pigGoal = o.offset(40, 0, 6);
+            var zombie = zombie(o.offset(1, 0, 6));
+            zombies.add(zombie);
+            stalker = Tactics.stalk(a -> pig.getUUID(), new Tactics.Stalking(1.0, 8, 2.0, 80, 8));
+            agent = Observatory.get(server).attach(zombie, ResourceLocation.fromNamespaceAndPath("chunkobservatory", "stalker"),
+                    Observatory.Settings.TACTICAL, new Cognition.Action<>() {
+                        @Override public Cognition.Status tick(Observatory.Agent a) {
+                            if (result != null) return result;
+                            var status = stalker.tick(a);
+                            phases.add(stalker.phase());
+                            if (status != Cognition.Status.RUNNING) result = status;
+                            return Cognition.Status.RUNNING;
+                        }
+                    });
+            agent.visionTargets(Pig.class, candidate -> candidate == pig);
+        }
+
+        @Override int limit() {
+            return 2000;
+        }
+
+        @Override boolean tick() {
+            var zombie = zombies.getFirst();
+            boolean turned = ticks >= 160 && ticks < 280;
+            if (ticks == 160) turnStart = zombie.distanceTo(pig);
+            if (ticks == 280) turnEnd = zombie.distanceTo(pig);
+            if (turned) {
+                pigDriver.stop();
+                pig.setYRot(90);
+                pig.setYHeadRot(90);
+                pig.yBodyRot = 90;
+            } else if (ticks < 160) {
+                pigDriver.moveTo(o.offset(24, 0, 6), RouteSearch.Mode.GROUND, 0.6);
+                pigDriver.advance(level, 32);
+            } else {
+                pigDriver.moveTo(pigGoal, RouteSearch.Mode.GROUND, 0.6);
+                pigDriver.advance(level, 32);
+            }
+            return result != null;
+        }
+
+        @Override void finish(boolean timedOut) {
+            var zombie = zombies.getFirst();
+            boolean hid = phases.contains(Tactics.StalkPhase.HIDE) && stalker.exposures() > 0;
+            boolean closedWhileWatched = turnStart >= 0 && turnEnd >= 0 && turnEnd < turnStart - 3;
+            report(!timedOut && result == Cognition.Status.SUCCESS && hid && !closedWhileWatched
+                            && phases.contains(Tactics.StalkPhase.FOLLOW) && phases.contains(Tactics.StalkPhase.APPROACH),
+                    "result=%s phases=%s exposures=%d watchedDistance=%.1f->%.1f final=%.1f ticks=%d", result, phases,
+                    stalker.exposures(), turnStart, turnEnd, zombie.distanceTo(pig), ticks);
+        }
+
+        @Override void cleanup() {
+            if (agent != null) agent.detach();
+            pigDriver.stop();
+            pig.discard();
+            super.cleanup();
         }
     }
 }
