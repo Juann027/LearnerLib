@@ -5,9 +5,14 @@ import java.util.List;
 
 import dev.chunkobservatory.api.Movement;
 import dev.chunkobservatory.api.Observatory;
+import dev.chunkobservatory.api.RouteSearch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.level.GameRules;
@@ -54,6 +59,41 @@ public final class ExampleSmoke {
         sensor.visionTargets(Pig.class, target -> target == prey);
     }
 
+    // 2.4.0 intruder: the example's terrain settings dig a zombie out of a sealed dirt room.
+    private static Zombie intruder;
+    private static Movement.Driver intruderDriver;
+    private static BlockPos intruderGoal;
+    private static boolean intruderOut;
+
+    private static void startIntruderTest() {
+        var room = origin.offset(2, 0, 13);
+        for (int x = 0; x <= 9; x++) {
+            for (int z = 11; z <= 15; z++) {
+                level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    boolean inside = dx == 0 && dz == 0 && dy < 2;
+                    level.setBlockAndUpdate(room.offset(dx, dy, dz), (inside ? Blocks.AIR : Blocks.DIRT).defaultBlockState());
+                }
+            }
+        }
+        intruder = EntityType.ZOMBIE.create(level);
+        intruder.goalSelector.removeAllGoals(goal -> true);
+        intruder.targetSelector.removeAllGoals(goal -> true);
+        intruder.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        intruder.setPersistenceRequired();
+        var center = Vec3.atBottomCenterOf(room);
+        intruder.moveTo(center.x, center.y, center.z, 0, 0);
+        if (!level.addFreshEntity(intruder)) throw new AssertionError("Could not spawn example intruder");
+        intruderGoal = room.east(5);
+        intruderDriver = new Movement.Driver(intruder);
+        intruderDriver.terrain(AdaptiveExamples.intruderTerrain());
+        intruderDriver.moveTo(intruderGoal, RouteSearch.Mode.GROUND, 1.0);
+    }
+
     private static boolean paused, released, companionArrived, sheltered, patrolOut, patrolReturn;
 
     @SubscribeEvent
@@ -66,6 +106,8 @@ public final class ExampleSmoke {
         origin = new BlockPos((x << 4) + 3, spawn.getY() + 12, (z << 4) + 4);
         level.setChunkForced(x, z, true);
         level.setChunkForced(x + 1, z, true);
+        level.setChunkForced(x, z + 1, true);
+        level.setChunkForced(x + 1, z + 1, true);
     }
 
     private static Pig spawn(BlockPos pos, boolean stationary) {
@@ -96,6 +138,7 @@ public final class ExampleSmoke {
                 }
             }
             startVisionTest();
+            startIntruderTest();
             animal = spawn(origin.south(1), false);
             follower = spawn(origin.south(4), false);
             guard = spawn(origin.south(7), false);
@@ -114,6 +157,10 @@ public final class ExampleSmoke {
             level.setBlockAndUpdate(wall, block.defaultBlockState());
             level.setBlockAndUpdate(wall.above(), block.defaultBlockState());
         }
+        if (!intruderOut) {
+            intruderDriver.advance(level, 32);
+            intruderOut = intruder.position().distanceToSqr(Vec3.atBottomCenterOf(intruderGoal)) <= 0.81;
+        }
         if (tick == 5) threatened = true;
         if (tick >= 23 && tick < 50 && !shelter.controlsMovement() && shelter.state() == Movement.State.IDLE) paused = true;
         if (tick >= 53 && shelter.controlsMovement()) released = true;
@@ -126,6 +173,12 @@ public final class ExampleSmoke {
                 throw new AssertionError("Examples failed " + List.of(paused, released, sheltered, companionArrived, patrolOut, patrolReturn));
             }
             if (!(sawBeforeWall && hiddenChecks > 0 && sawAfterWall)) throw new AssertionError("Vision phases failed");
+            if (!intruderOut) {
+                throw new AssertionError("Intruder did not dig out " + intruderDriver.state() + " " + intruderDriver.terrainRefusal());
+            }
+            intruderDriver.stop();
+            intruder.discard();
+            System.out.println("OBS_INTRUDER PASS dug-out room");
             System.out.println("OBS_VISION PASS acquisition occlusion filter reacquisition hiddenChecks=" + hiddenChecks);
             sensor.detach();
             shelter.detach();

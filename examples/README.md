@@ -14,3 +14,11 @@ O JAR de produção da biblioteca exclui estes exemplos. Para incorporá-los ao 
 ## Jogo solo
 
 Execute `./gradlew -I examples/run.gradle -I examples/integrated.gradle runClient` e abra um mundo plano descartável. Para entrar automaticamente em uma pasta de mundo que já existe em `run/saves`, passe `-PexampleWorld=nome_da_pasta`. O servidor integrado executa as mesmas verificações e fecha o mundo ao concluir. Confira `OBS_EXAMPLES PASS` no log do cliente. O cliente gráfico NeoForge 1.21.1 passou no ensaio em uma tela virtual com renderização por software.
+
+## Invasor (2.4.0)
+
+`AdaptiveExamples.intruder` é um zumbi vanilla que persegue jogadores que viu sem se deixar ver. Ele segue fora do campo de visão, se esconde atrás de cobertura quando o jogador olha para ele, se aproxima por trás e investiga a última posição conhecida quando perde o contato. Quando o caminho está fechado, quebra blocos macios, cava para baixo e faz ponte ou pilar com 32 pedregulhos por invasor. As configurações de terreno estão em `intruderTerrain()`.
+
+Toda mudança passa pelas verificações da biblioteca: a regra `mobGriefing`, blocos protegidos, blocos com entidade (baús, fornalhas), a tag `chunkobservatory:never_modify`, os limites do servidor na seção `terrain` da configuração (8 mudanças por tick por mundo e 1 por NPC a cada 10 ticks) e qualquer `TerrainAccess.Guard` que um mod de proteção registre. Os drops caem no chão. O corpo precisa ter no máximo um bloco de largura e três de altura.
+
+A arena verifica com essas configurações que um zumbi preso numa sala de terra sai cavando e chega ao destino. A linha `OBS_INTRUDER PASS` indica sucesso. A perseguição a jogadores não é verificada na arena porque o servidor de teste não tem jogadores. A suíte de terreno (`-I benchmarks/terrain.gradle`) verifica o stalking com um porco.
