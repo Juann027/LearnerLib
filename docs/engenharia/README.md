@@ -18,6 +18,7 @@ comando, commit e ambiente), o que foi **estimado** e o que é **teórico**.
 | [BASELINE_2_2_0_CONSOLIDADA.md](BASELINE_2_2_0_CONSOLIDADA.md) | A 2.2.0 com os PRs 2 e 3 integrados: comparação com a original e escala até 4000 agentes |
 | [RESULTADOS_SCHEDULER_ESCALA.md](RESULTADOS_SCHEDULER_ESCALA.md) | Limite de agentes configurável, limites por tick, limites adaptativos opt-in e escala até 8192 |
 | [RESULTADOS_SQUAD_ROTAS.md](RESULTADOS_SQUAD_ROTAS.md) | Modos de compartilhamento de rotas em squad; o modo por trecho foi medido e rejeitado |
+| [RESULTADOS_2_4_0.md](RESULTADOS_2_4_0.md) | Interação com o terreno, stalking e NPC de exemplo: arena, suítes, compatibilidade e custo desligado |
 
 ## Checkpoint da 2.2.0 consolidada
 

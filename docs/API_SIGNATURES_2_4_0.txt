@@ -1,0 +1,1477 @@
+Compiled from "ActivityMap.java"
+public interface dev.chunkobservatory.api.ActivityMap {
+  public abstract dev.chunkobservatory.api.ActivityMap$Heat heat(net.minecraft.world.level.ChunkPos);
+  public abstract java.util.List<dev.chunkobservatory.api.ActivityMap$Heat> hotspots(net.minecraft.world.level.ChunkPos, int, int);
+  public abstract java.util.List<dev.chunkobservatory.api.ActivityMap$Heat> quiet(net.minecraft.world.level.ChunkPos, int, double, int);
+  public abstract int size();
+}
+Compiled from "ActivityMap.java"
+public final class dev.chunkobservatory.api.ActivityMap$Heat extends java.lang.Record {
+  public dev.chunkobservatory.api.ActivityMap$Heat(long, double, double, int, long);
+  public double activity();
+  public double construction();
+  public net.minecraft.world.level.ChunkPos pos();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long chunk();
+  public double presence();
+  public double edits();
+  public int visitors();
+  public long age();
+}
+Compiled from "Adaptation.java"
+public final class dev.chunkobservatory.api.Adaptation {
+  public dev.chunkobservatory.api.Adaptation(dev.chunkobservatory.api.Adaptation$Settings);
+  public dev.chunkobservatory.api.Adaptation$Settings settings();
+  public int size();
+  public void record(java.lang.String, boolean, long);
+  public void reward(java.lang.String, double, long);
+  public double bias(java.lang.String, long);
+  public double adjust(java.lang.String, double, long);
+  public <C> java.util.function.ToDoubleFunction<C> score(java.lang.String, java.util.function.ToDoubleFunction<C>, java.util.function.ToLongFunction<C>);
+  public dev.chunkobservatory.api.Adaptation$Snapshot explain(java.lang.String, long);
+  public void forget(java.lang.String);
+  public net.minecraft.nbt.ListTag save(long);
+  public static dev.chunkobservatory.api.Adaptation load(net.minecraft.nbt.ListTag, dev.chunkobservatory.api.Adaptation$Settings);
+}
+Compiled from "Adaptation.java"
+public final class dev.chunkobservatory.api.Adaptation$Settings extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Adaptation$Settings DEFAULT;
+  public dev.chunkobservatory.api.Adaptation$Settings(int, double, double, double, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int halfLife();
+  public double prior();
+  public double maxBonus();
+  public double maxPenalty();
+  public int capacity();
+}
+Compiled from "Adaptation.java"
+public final class dev.chunkobservatory.api.Adaptation$Snapshot extends java.lang.Record {
+  public dev.chunkobservatory.api.Adaptation$Snapshot(java.lang.String, double, double, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String key();
+  public double good();
+  public double bad();
+  public double bias();
+}
+Compiled from "Adaptation.java"
+final class dev.chunkobservatory.api.Adaptation$Stat {
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition {
+  public static <C> dev.chunkobservatory.api.Cognition$Action<C> when(java.util.function.Predicate<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public static <C> dev.chunkobservatory.api.Cognition$Action<C> sequence(java.util.List<dev.chunkobservatory.api.Cognition$Action<C>>);
+  public static <C> dev.chunkobservatory.api.Cognition$Action<C> selector(java.util.List<dev.chunkobservatory.api.Cognition$Action<C>>);
+  public static <C> dev.chunkobservatory.api.Cognition$Branch<C> branch(java.util.function.Predicate<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public static <C> dev.chunkobservatory.api.Cognition$Action<C> priority(java.util.List<dev.chunkobservatory.api.Cognition$Branch<C>>);
+  public static <C> dev.chunkobservatory.api.Cognition$Action<C> utility(java.util.List<dev.chunkobservatory.api.Cognition$Choice<C>>, double);
+  public static <C, S> dev.chunkobservatory.api.Cognition$Action<C> stateMachine(java.util.function.Function<C, S>, java.util.Map<S, dev.chunkobservatory.api.Cognition$Action<C>>);
+}
+Compiled from "Cognition.java"
+class dev.chunkobservatory.api.Cognition$1 implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+}
+Compiled from "Cognition.java"
+class dev.chunkobservatory.api.Cognition$2 implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+}
+Compiled from "Cognition.java"
+class dev.chunkobservatory.api.Cognition$3 implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+}
+Compiled from "Cognition.java"
+class dev.chunkobservatory.api.Cognition$4 implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+}
+Compiled from "Cognition.java"
+class dev.chunkobservatory.api.Cognition$5 implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+}
+Compiled from "Cognition.java"
+public interface dev.chunkobservatory.api.Cognition$Action<C> {
+  public abstract dev.chunkobservatory.api.Cognition$Status tick(C);
+  public default void stop(C);
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition$Blackboard {
+  public dev.chunkobservatory.api.Cognition$Blackboard();
+  public <T> void set(dev.chunkobservatory.api.Cognition$Key<T>, T, long);
+  public <T> T get(dev.chunkobservatory.api.Cognition$Key<T>, long);
+  public void remove(dev.chunkobservatory.api.Cognition$Key<?>);
+  public void expire(long);
+}
+Compiled from "Cognition.java"
+final class dev.chunkobservatory.api.Cognition$Blackboard$Entry extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.Object value();
+  public long expires();
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition$Branch<C> extends java.lang.Record {
+  public dev.chunkobservatory.api.Cognition$Branch(java.util.function.Predicate<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.function.Predicate<C> condition();
+  public dev.chunkobservatory.api.Cognition$Action<C> action();
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition$Choice<C> extends java.lang.Record {
+  public dev.chunkobservatory.api.Cognition$Choice(java.util.function.ToDoubleFunction<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.function.ToDoubleFunction<C> score();
+  public dev.chunkobservatory.api.Cognition$Action<C> action();
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition$Key<T> extends java.lang.Record {
+  public dev.chunkobservatory.api.Cognition$Key(java.lang.String, java.lang.Class<T>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String name();
+  public java.lang.Class<T> type();
+}
+Compiled from "Cognition.java"
+public final class dev.chunkobservatory.api.Cognition$Status extends java.lang.Enum<dev.chunkobservatory.api.Cognition$Status> {
+  public static final dev.chunkobservatory.api.Cognition$Status RUNNING;
+  public static final dev.chunkobservatory.api.Cognition$Status SUCCESS;
+  public static final dev.chunkobservatory.api.Cognition$Status FAILURE;
+  public static dev.chunkobservatory.api.Cognition$Status[] values();
+  public static dev.chunkobservatory.api.Cognition$Status valueOf(java.lang.String);
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation<C> implements dev.chunkobservatory.api.Cognition$Action<C> {
+  public dev.chunkobservatory.api.Deliberation(java.util.List<dev.chunkobservatory.api.Deliberation$Option<C>>, dev.chunkobservatory.api.Deliberation$Settings, java.util.function.ToLongFunction<C>);
+  public dev.chunkobservatory.api.Cognition$Status tick(C);
+  public void stop(C);
+  public java.lang.String active();
+  public dev.chunkobservatory.api.Deliberation$Reason reason();
+  public dev.chunkobservatory.api.Deliberation$Explanation explain(long);
+  public java.lang.String describe(long);
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation$Decision extends java.lang.Record {
+  public dev.chunkobservatory.api.Deliberation$Decision(long, java.lang.String, java.lang.String, dev.chunkobservatory.api.Deliberation$Reason, double, java.lang.String, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long tick();
+  public java.lang.String chosen();
+  public java.lang.String previous();
+  public dev.chunkobservatory.api.Deliberation$Reason reason();
+  public double score();
+  public java.lang.String runnerUp();
+  public double runnerUpScore();
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation$Explanation extends java.lang.Record {
+  public dev.chunkobservatory.api.Deliberation$Explanation(java.lang.String, dev.chunkobservatory.api.Deliberation$Reason, java.util.Map<java.lang.String, java.lang.Double>, java.util.Map<java.lang.String, java.lang.Long>, int, java.util.List<dev.chunkobservatory.api.Deliberation$Decision>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String active();
+  public dev.chunkobservatory.api.Deliberation$Reason reason();
+  public java.util.Map<java.lang.String, java.lang.Double> scores();
+  public java.util.Map<java.lang.String, java.lang.Long> abandoned();
+  public int switches();
+  public java.util.List<dev.chunkobservatory.api.Deliberation$Decision> decisions();
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation$Option<C> extends java.lang.Record {
+  public dev.chunkobservatory.api.Deliberation$Option(java.lang.String, java.util.function.ToDoubleFunction<C>, dev.chunkobservatory.api.Cognition$Action<C>, boolean);
+  public static <C> dev.chunkobservatory.api.Deliberation$Option<C> of(java.lang.String, java.util.function.ToDoubleFunction<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public static <C> dev.chunkobservatory.api.Deliberation$Option<C> urgent(java.lang.String, java.util.function.ToDoubleFunction<C>, dev.chunkobservatory.api.Cognition$Action<C>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String name();
+  public java.util.function.ToDoubleFunction<C> score();
+  public dev.chunkobservatory.api.Cognition$Action<C> action();
+  public boolean urgent();
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation$Reason extends java.lang.Enum<dev.chunkobservatory.api.Deliberation$Reason> {
+  public static final dev.chunkobservatory.api.Deliberation$Reason BEST;
+  public static final dev.chunkobservatory.api.Deliberation$Reason KEPT;
+  public static final dev.chunkobservatory.api.Deliberation$Reason COMMITTED;
+  public static final dev.chunkobservatory.api.Deliberation$Reason INTERRUPT;
+  public static final dev.chunkobservatory.api.Deliberation$Reason ABANDONED;
+  public static final dev.chunkobservatory.api.Deliberation$Reason FINISHED;
+  public static final dev.chunkobservatory.api.Deliberation$Reason FAILED;
+  public static final dev.chunkobservatory.api.Deliberation$Reason NONE;
+  public static dev.chunkobservatory.api.Deliberation$Reason[] values();
+  public static dev.chunkobservatory.api.Deliberation$Reason valueOf(java.lang.String);
+}
+Compiled from "Deliberation.java"
+public final class dev.chunkobservatory.api.Deliberation$Settings extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Deliberation$Settings DEFAULT;
+  public dev.chunkobservatory.api.Deliberation$Settings(double, int, int, int, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double hysteresis();
+  public int commitment();
+  public int failures();
+  public int cooldown();
+  public int trace();
+}
+Compiled from "EncounterDirector.java"
+public final class dev.chunkobservatory.api.EncounterDirector {
+  public dev.chunkobservatory.api.EncounterDirector();
+  public dev.chunkobservatory.api.EncounterDirector$Phase decide(java.util.UUID, long, dev.chunkobservatory.api.EncounterDirector$Input);
+}
+Compiled from "EncounterDirector.java"
+public final class dev.chunkobservatory.api.EncounterDirector$Input extends java.lang.Record {
+  public dev.chunkobservatory.api.EncounterDirector$Input(double, double, boolean, boolean);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double evidence();
+  public double health();
+  public boolean exposed();
+  public boolean shelter();
+}
+Compiled from "EncounterDirector.java"
+public final class dev.chunkobservatory.api.EncounterDirector$Phase extends java.lang.Enum<dev.chunkobservatory.api.EncounterDirector$Phase> {
+  public static final dev.chunkobservatory.api.EncounterDirector$Phase QUIET;
+  public static final dev.chunkobservatory.api.EncounterDirector$Phase OBSERVE;
+  public static final dev.chunkobservatory.api.EncounterDirector$Phase INVESTIGATE;
+  public static final dev.chunkobservatory.api.EncounterDirector$Phase AMBUSH;
+  public static final dev.chunkobservatory.api.EncounterDirector$Phase RETREAT;
+  public static dev.chunkobservatory.api.EncounterDirector$Phase[] values();
+  public static dev.chunkobservatory.api.EncounterDirector$Phase valueOf(java.lang.String);
+}
+Compiled from "EncounterDirector.java"
+final class dev.chunkobservatory.api.EncounterDirector$State {
+}
+Compiled from "Environment.java"
+public final class dev.chunkobservatory.api.Environment {
+  public static dev.chunkobservatory.api.Environment$Feature inspect(net.minecraft.server.level.ServerLevel, net.minecraft.core.BlockPos);
+  public static boolean setWoodenDoor(net.minecraft.server.level.ServerLevel, net.minecraft.world.entity.Mob, net.minecraft.core.BlockPos, boolean, java.util.function.Predicate<net.minecraft.core.BlockPos>);
+  public static boolean sheltered(net.minecraft.server.level.ServerLevel, net.minecraft.core.BlockPos);
+  public static boolean visible(net.minecraft.server.level.ServerLevel, net.minecraft.world.entity.LivingEntity, net.minecraft.world.phys.Vec3);
+  public static dev.chunkobservatory.api.Environment$Visibility visibility(net.minecraft.server.level.ServerLevel, net.minecraft.world.entity.LivingEntity, net.minecraft.world.phys.Vec3, int);
+}
+Compiled from "Environment.java"
+public final class dev.chunkobservatory.api.Environment$Feature extends java.lang.Enum<dev.chunkobservatory.api.Environment$Feature> {
+  public static final dev.chunkobservatory.api.Environment$Feature UNKNOWN;
+  public static final dev.chunkobservatory.api.Environment$Feature OTHER;
+  public static final dev.chunkobservatory.api.Environment$Feature ENTRANCE;
+  public static final dev.chunkobservatory.api.Environment$Feature WINDOW;
+  public static final dev.chunkobservatory.api.Environment$Feature BED;
+  public static final dev.chunkobservatory.api.Environment$Feature ARTIFICIAL;
+  public static dev.chunkobservatory.api.Environment$Feature[] values();
+  public static dev.chunkobservatory.api.Environment$Feature valueOf(java.lang.String);
+}
+Compiled from "Environment.java"
+public final class dev.chunkobservatory.api.Environment$Visibility extends java.lang.Enum<dev.chunkobservatory.api.Environment$Visibility> {
+  public static final dev.chunkobservatory.api.Environment$Visibility NONE;
+  public static final dev.chunkobservatory.api.Environment$Visibility OCCLUDED;
+  public static final dev.chunkobservatory.api.Environment$Visibility PERIPHERAL;
+  public static final dev.chunkobservatory.api.Environment$Visibility DIRECT;
+  public static dev.chunkobservatory.api.Environment$Visibility[] values();
+  public static dev.chunkobservatory.api.Environment$Visibility valueOf(java.lang.String);
+}
+Compiled from "Evidence.java"
+public final class dev.chunkobservatory.api.Evidence {
+  public dev.chunkobservatory.api.Evidence();
+  public void remember(dev.chunkobservatory.api.Evidence$Observation);
+  public dev.chunkobservatory.api.Evidence$Observation last(java.util.UUID, long);
+  public dev.chunkobservatory.api.Evidence$Estimate estimate(java.util.UUID, long);
+  public int refute(java.util.UUID, net.minecraft.world.phys.Vec3, double, double, long);
+  public java.util.List<java.util.UUID> subjects(long);
+  public void forget(java.util.UUID);
+  public java.util.List<dev.chunkobservatory.api.Evidence$Observation> snapshot(long);
+  public boolean expire(long);
+  public net.minecraft.nbt.ListTag save(long);
+  public static dev.chunkobservatory.api.Evidence load(net.minecraft.nbt.ListTag, long);
+}
+Compiled from "Evidence.java"
+public final class dev.chunkobservatory.api.Evidence$Estimate extends java.lang.Record {
+  public dev.chunkobservatory.api.Evidence$Estimate(java.util.UUID, net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, dev.chunkobservatory.api.Evidence$Knowledge, double, long, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID subject();
+  public net.minecraft.world.phys.Vec3 position();
+  public net.minecraft.world.phys.Vec3 observed();
+  public dev.chunkobservatory.api.Evidence$Knowledge knowledge();
+  public double confidence();
+  public long tick();
+  public int senses();
+}
+Compiled from "Evidence.java"
+final class dev.chunkobservatory.api.Evidence$Key extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID subject();
+  public dev.chunkobservatory.api.Evidence$Sense sense();
+}
+Compiled from "Evidence.java"
+public final class dev.chunkobservatory.api.Evidence$Knowledge extends java.lang.Enum<dev.chunkobservatory.api.Evidence$Knowledge> {
+  public static final dev.chunkobservatory.api.Evidence$Knowledge OBSERVED;
+  public static final dev.chunkobservatory.api.Evidence$Knowledge PREDICTED;
+  public static final dev.chunkobservatory.api.Evidence$Knowledge INFERRED;
+  public static final dev.chunkobservatory.api.Evidence$Knowledge SHARED;
+  public static dev.chunkobservatory.api.Evidence$Knowledge[] values();
+  public static dev.chunkobservatory.api.Evidence$Knowledge valueOf(java.lang.String);
+}
+Compiled from "Evidence.java"
+public final class dev.chunkobservatory.api.Evidence$Observation extends java.lang.Record {
+  public dev.chunkobservatory.api.Evidence$Observation(java.util.UUID, dev.chunkobservatory.api.Evidence$Sense, net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, long, int, double);
+  public double confidence(long);
+  public net.minecraft.world.phys.Vec3 predict(long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID subject();
+  public dev.chunkobservatory.api.Evidence$Sense sense();
+  public net.minecraft.world.phys.Vec3 position();
+  public net.minecraft.world.phys.Vec3 velocity();
+  public long tick();
+  public int lifetime();
+  public double certainty();
+}
+Compiled from "Evidence.java"
+public final class dev.chunkobservatory.api.Evidence$Sense extends java.lang.Enum<dev.chunkobservatory.api.Evidence$Sense> {
+  public static final dev.chunkobservatory.api.Evidence$Sense VISION;
+  public static final dev.chunkobservatory.api.Evidence$Sense HEARING;
+  public static final dev.chunkobservatory.api.Evidence$Sense VIBRATION;
+  public static final dev.chunkobservatory.api.Evidence$Sense TRAIL;
+  public static final dev.chunkobservatory.api.Evidence$Sense LIGHT;
+  public static final dev.chunkobservatory.api.Evidence$Sense STRUCTURE;
+  public static final dev.chunkobservatory.api.Evidence$Sense SHARED;
+  public static dev.chunkobservatory.api.Evidence$Sense[] values();
+  public static dev.chunkobservatory.api.Evidence$Sense valueOf(java.lang.String);
+}
+Compiled from "GeckoAnimation.java"
+public final class dev.chunkobservatory.api.GeckoAnimation {
+  public static boolean trigger(net.minecraft.world.entity.Mob, java.lang.String, java.lang.String);
+}
+Compiled from "GeckoAnimation.java"
+final class dev.chunkobservatory.api.GeckoAnimation$Bridge {
+}
+Compiled from "Goap.java"
+public final class dev.chunkobservatory.api.Goap {
+}
+Compiled from "Goap.java"
+final class dev.chunkobservatory.api.Goap$Node extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long facts();
+  public long cost();
+  public long order();
+  public dev.chunkobservatory.api.Goap$Node parent();
+  public dev.chunkobservatory.api.Goap$Step step();
+}
+Compiled from "Goap.java"
+public final class dev.chunkobservatory.api.Goap$Result extends java.lang.Enum<dev.chunkobservatory.api.Goap$Result> {
+  public static final dev.chunkobservatory.api.Goap$Result SEARCHING;
+  public static final dev.chunkobservatory.api.Goap$Result FOUND;
+  public static final dev.chunkobservatory.api.Goap$Result UNREACHABLE;
+  public static final dev.chunkobservatory.api.Goap$Result LIMIT;
+  public static dev.chunkobservatory.api.Goap$Result[] values();
+  public static dev.chunkobservatory.api.Goap$Result valueOf(java.lang.String);
+}
+Compiled from "Goap.java"
+public final class dev.chunkobservatory.api.Goap$Search {
+  public dev.chunkobservatory.api.Goap$Search(long, long, long, java.util.List<dev.chunkobservatory.api.Goap$Step>, int);
+  public dev.chunkobservatory.api.Goap$Result advance(int);
+  public java.util.List<dev.chunkobservatory.api.Goap$Step> plan();
+}
+Compiled from "Goap.java"
+public final class dev.chunkobservatory.api.Goap$Step extends java.lang.Record {
+  public dev.chunkobservatory.api.Goap$Step(java.lang.String, long, long, long, long, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.lang.String id();
+  public long required();
+  public long forbidden();
+  public long add();
+  public long remove();
+  public int cost();
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement {
+  public static final int STEER_TICKS;
+  public static long steeredTicks();
+  public static dev.chunkobservatory.api.Movement$Counters counters();
+  public static void releaseChunks();
+  public static long[] chunkLookups();
+  public static net.minecraft.world.phys.Vec3 steering(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, double);
+  public static net.minecraft.world.phys.Vec3 orbit(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, double, boolean);
+  public static void dash(net.minecraft.world.entity.Mob, net.minecraft.world.phys.Vec3, double);
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement$Counters extends java.lang.Record {
+  public dev.chunkobservatory.api.Movement$Counters(long, long, long, long, long, long, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long searches();
+  public long slices();
+  public long polled();
+  public long samples();
+  public long sampleHits();
+  public long found();
+  public long failed();
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement$Diagnostics extends java.lang.Record {
+  public dev.chunkobservatory.api.Movement$Diagnostics(int, int, int, int, int, long, dev.chunkobservatory.api.Movement$Failure, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int searches();
+  public int repairs();
+  public int repaired();
+  public int replans();
+  public int failures();
+  public long expansions();
+  public dev.chunkobservatory.api.Movement$Failure lastFailure();
+  public int reused();
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement$Driver {
+  public dev.chunkobservatory.api.Movement$Driver(net.minecraft.world.entity.Mob);
+  public dev.chunkobservatory.api.Movement$Driver(net.minecraft.world.entity.Mob, java.util.function.Consumer<dev.chunkobservatory.api.Movement$Driver>);
+  public dev.chunkobservatory.api.Movement$State moveTo(net.minecraft.core.BlockPos, dev.chunkobservatory.api.RouteSearch$Mode, double);
+  public void profile(dev.chunkobservatory.api.NavigationProfile);
+  public dev.chunkobservatory.api.NavigationProfile profile();
+  public void penalty(java.util.function.ToIntFunction<net.minecraft.core.BlockPos>);
+  public void share(dev.chunkobservatory.api.Movement$RouteShare);
+  public void terrain(dev.chunkobservatory.api.TerrainAccess);
+  public dev.chunkobservatory.api.TerrainAccess terrain();
+  public dev.chunkobservatory.api.TerrainAccess$Refusal terrainRefusal();
+  public boolean changesTerrain();
+  public dev.chunkobservatory.api.Movement$Failure failure();
+  public java.util.List<net.minecraft.core.BlockPos> remaining();
+  public dev.chunkobservatory.api.Movement$Diagnostics diagnostics();
+  public dev.chunkobservatory.api.Movement$State advance(net.minecraft.server.level.ServerLevel, int);
+  public boolean steerable(long);
+  public boolean steer(long);
+  public void stop();
+  public static boolean keepsAfloat(net.minecraft.world.entity.Mob);
+  public dev.chunkobservatory.api.Movement$State state();
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement$Failure extends java.lang.Enum<dev.chunkobservatory.api.Movement$Failure> {
+  public static final dev.chunkobservatory.api.Movement$Failure NONE;
+  public static final dev.chunkobservatory.api.Movement$Failure UNREACHABLE;
+  public static final dev.chunkobservatory.api.Movement$Failure SEARCH_LIMIT;
+  public static final dev.chunkobservatory.api.Movement$Failure UNLOADED;
+  public static final dev.chunkobservatory.api.Movement$Failure OUT_OF_RANGE;
+  public static final dev.chunkobservatory.api.Movement$Failure UNSUPPORTED_BODY;
+  public static final dev.chunkobservatory.api.Movement$Failure INVALID_GOAL;
+  public static final dev.chunkobservatory.api.Movement$Failure STUCK;
+  public static final dev.chunkobservatory.api.Movement$Failure DOOR;
+  public static dev.chunkobservatory.api.Movement$Failure[] values();
+  public static dev.chunkobservatory.api.Movement$Failure valueOf(java.lang.String);
+}
+Compiled from "Movement.java"
+final class dev.chunkobservatory.api.Movement$LevelVolume implements dev.chunkobservatory.api.TerrainModel$Volume {
+  public boolean available(int, int);
+  public net.minecraft.world.level.block.state.BlockState state(net.minecraft.core.BlockPos$MutableBlockPos);
+  public net.minecraft.world.level.BlockGetter getter();
+  public int minY();
+  public int maxY();
+}
+Compiled from "Movement.java"
+public interface dev.chunkobservatory.api.Movement$RouteShare {
+  public abstract java.util.List<net.minecraft.core.BlockPos> find(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, long);
+  public abstract void offer(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, java.util.List<net.minecraft.core.BlockPos>, long);
+}
+Compiled from "Movement.java"
+public final class dev.chunkobservatory.api.Movement$State extends java.lang.Enum<dev.chunkobservatory.api.Movement$State> {
+  public static final dev.chunkobservatory.api.Movement$State IDLE;
+  public static final dev.chunkobservatory.api.Movement$State PLANNING;
+  public static final dev.chunkobservatory.api.Movement$State MOVING;
+  public static final dev.chunkobservatory.api.Movement$State ARRIVED;
+  public static final dev.chunkobservatory.api.Movement$State BLOCKED;
+  public static dev.chunkobservatory.api.Movement$State[] values();
+  public static dev.chunkobservatory.api.Movement$State valueOf(java.lang.String);
+}
+Compiled from "Movement.java"
+final class dev.chunkobservatory.api.Movement$TickChunks {
+}
+Compiled from "NavigationProfile.java"
+public final class dev.chunkobservatory.api.NavigationProfile extends java.lang.Record {
+  public dev.chunkobservatory.api.NavigationProfile(double, double, double, double, boolean, int, java.util.function.Predicate<net.minecraft.core.BlockPos>);
+  public dev.chunkobservatory.api.NavigationProfile(double, double, double, double, boolean, int, java.util.function.Predicate<net.minecraft.core.BlockPos>, dev.chunkobservatory.api.NavigationProfile$Climbing);
+  public static dev.chunkobservatory.api.NavigationProfile of(net.minecraft.world.entity.Mob);
+  public static boolean supports(net.minecraft.world.entity.Mob);
+  public dev.chunkobservatory.api.NavigationProfile withBody(double, double);
+  public dev.chunkobservatory.api.NavigationProfile withSafeDrop(int);
+  public dev.chunkobservatory.api.NavigationProfile withJump(boolean, double);
+  public dev.chunkobservatory.api.NavigationProfile withStepHeight(double);
+  public dev.chunkobservatory.api.NavigationProfile withDoors(java.util.function.Predicate<net.minecraft.core.BlockPos>);
+  public dev.chunkobservatory.api.NavigationProfile withClimbing(dev.chunkobservatory.api.NavigationProfile$Climbing);
+  public int descentLimit();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double width();
+  public double height();
+  public double stepHeight();
+  public double jumpHeight();
+  public boolean canJump();
+  public int safeDrop();
+  public java.util.function.Predicate<net.minecraft.core.BlockPos> doorPermission();
+  public dev.chunkobservatory.api.NavigationProfile$Climbing climbing();
+}
+Compiled from "NavigationProfile.java"
+public final class dev.chunkobservatory.api.NavigationProfile$Climbing extends java.lang.Record {
+  public dev.chunkobservatory.api.NavigationProfile$Climbing(int, int, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState>);
+  public static dev.chunkobservatory.api.NavigationProfile$Climbing of(int);
+  public dev.chunkobservatory.api.NavigationProfile$Climbing withDescent(int);
+  public dev.chunkobservatory.api.NavigationProfile$Climbing withGrip(java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int height();
+  public int descent();
+  public java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> grip();
+}
+Compiled from "Observatory.java"
+public interface dev.chunkobservatory.api.Observatory {
+  public static final int DEFAULT_MAX_AGENTS;
+  public static final int MAX_AGENTS_CEILING;
+  public static dev.chunkobservatory.api.Observatory get(net.minecraft.server.MinecraftServer);
+  public abstract dev.chunkobservatory.api.Observatory$Agent attach(net.minecraft.world.entity.Mob, net.minecraft.resources.ResourceLocation, dev.chunkobservatory.api.Observatory$Settings, dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>);
+  public abstract dev.chunkobservatory.api.Observatory$Agent agent(net.minecraft.world.entity.Mob);
+  public abstract dev.chunkobservatory.api.SpatialProfile recent(java.util.UUID);
+  public abstract java.util.concurrent.CompletionStage<dev.chunkobservatory.api.Observatory$Activity> activity(net.minecraft.server.level.ServerLevel, net.minecraft.world.level.ChunkPos, java.util.UUID);
+  public abstract java.util.concurrent.CompletableFuture<dev.chunkobservatory.api.Observatory$Route> path(dev.chunkobservatory.api.RouteSearch$Grid, dev.chunkobservatory.api.RouteSearch$Mode, net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, int);
+  public abstract void signal(net.minecraft.server.level.ServerLevel, java.util.UUID, net.minecraft.world.phys.Vec3, dev.chunkobservatory.api.Evidence$Sense, int);
+  public abstract dev.chunkobservatory.api.Observatory$Limits limits();
+  public abstract void limits(dev.chunkobservatory.api.Observatory$Limits);
+  public abstract dev.chunkobservatory.api.Observatory$Stats stats();
+  public default int maxAgents();
+  public default void maxAgents(int);
+  public default dev.chunkobservatory.api.Observatory$Adaptive adaptive();
+  public default void adaptive(dev.chunkobservatory.api.Observatory$Adaptive);
+  public default dev.chunkobservatory.api.Observatory$Capacity capacity();
+  public default dev.chunkobservatory.api.Observatory$Metrics metrics();
+  public default dev.chunkobservatory.api.ActivityMap field(net.minecraft.server.level.ServerLevel);
+  public default boolean degradation();
+  public default void degradation(boolean);
+  public default dev.chunkobservatory.api.Squad squad(net.minecraft.server.level.ServerLevel, net.minecraft.resources.ResourceLocation);
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Activity extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Activity(long, long, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long ticks();
+  public long placed();
+  public long broken();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Adaptive extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Adaptive(dev.chunkobservatory.api.Observatory$Limits, long, int);
+  public dev.chunkobservatory.api.Observatory$Adaptive(dev.chunkobservatory.api.Observatory$Limits, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.Observatory$Limits ceiling();
+  public long targetTickNanos();
+  public int targetWaitTicks();
+}
+Compiled from "Observatory.java"
+public interface dev.chunkobservatory.api.Observatory$Agent {
+  public abstract net.minecraft.world.entity.Mob mob();
+  public abstract net.minecraft.server.level.ServerLevel level();
+  public abstract long now();
+  public abstract dev.chunkobservatory.api.Cognition$Blackboard blackboard();
+  public abstract dev.chunkobservatory.api.Evidence evidence();
+  public abstract dev.chunkobservatory.api.Movement$Driver movement();
+  public abstract void visionTargets(java.lang.Class<? extends net.minecraft.world.entity.LivingEntity>, java.util.function.Predicate<net.minecraft.world.entity.LivingEntity>);
+  public abstract boolean observed(java.util.UUID);
+  public abstract double healthFraction();
+  public abstract int light();
+  public abstract void wake();
+  public abstract void detach();
+  public abstract void publish(net.minecraft.resources.ResourceLocation, dev.chunkobservatory.api.Evidence$Observation);
+  public abstract dev.chunkobservatory.api.Evidence$Observation shared(net.minecraft.resources.ResourceLocation);
+  public default dev.chunkobservatory.api.SpatialMemory memory();
+  public default dev.chunkobservatory.api.Adaptation adaptation();
+  public default dev.chunkobservatory.api.Squad$Member squad(net.minecraft.resources.ResourceLocation);
+  public default void engage(int);
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Capacity extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Capacity(int, int, int, int, int, long, double, double, boolean, int, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int registered();
+  public int maxAgents();
+  public int freeSlots();
+  public int served();
+  public int waiting();
+  public long oldestWait();
+  public double callbackUse();
+  public double budgetUse();
+  public boolean degraded();
+  public int callbackLimit();
+  public long budgetLimit();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Limits extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Limits(long, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long budgetNanos();
+  public int maxCallbacks();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Metrics extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Metrics(long, long, long, long, long, long, boolean, int, long[]);
+  public long[] latenessHistogram();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long decisions();
+  public long movementSteps();
+  public long wakesServed();
+  public long lateServes();
+  public long maxLateness();
+  public long degradedTicks();
+  public boolean degraded();
+  public int engaged();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Route extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Route(dev.chunkobservatory.api.RouteSearch$Status, java.util.List<net.minecraft.core.BlockPos>);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.RouteSearch$Status status();
+  public java.util.List<net.minecraft.core.BlockPos> nodes();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Settings extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Observatory$Settings DEFAULT;
+  public static final dev.chunkobservatory.api.Observatory$Settings RESPONSIVE;
+  public static final dev.chunkobservatory.api.Observatory$Settings AMBIENT;
+  public static final dev.chunkobservatory.api.Observatory$Settings STANDARD;
+  public static final dev.chunkobservatory.api.Observatory$Settings COMPANION;
+  public static final dev.chunkobservatory.api.Observatory$Settings TACTICAL;
+  public static final dev.chunkobservatory.api.Observatory$Settings NPC;
+  public dev.chunkobservatory.api.Observatory$Settings(int, int, int, boolean, boolean, boolean);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int nearInterval();
+  public int farInterval();
+  public int range();
+  public boolean vision();
+  public boolean signals();
+  public boolean persistent();
+}
+Compiled from "Observatory.java"
+public final class dev.chunkobservatory.api.Observatory$Stats extends java.lang.Record {
+  public dev.chunkobservatory.api.Observatory$Stats(int, int, long, long, int, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int agents();
+  public int callbacks();
+  public long nanos();
+  public long deferredTicks();
+  public int queuedRoutes();
+  public long rejectedRoutes();
+}
+Compiled from "RegionMap.java"
+public final class dev.chunkobservatory.api.RegionMap {
+  public dev.chunkobservatory.api.RegionMap(dev.chunkobservatory.api.NavigationProfile, int, int, dev.chunkobservatory.api.RegionMap$Settings);
+  public dev.chunkobservatory.api.NavigationProfile profile();
+  public int regions();
+  public long builds();
+  public long buildNanos();
+  public int rebinds();
+  public long deferred();
+  public long memoryEstimate();
+  public void invalidate();
+  public void invalidate(net.minecraft.world.level.ChunkPos);
+  public void block(long, long);
+  public dev.chunkobservatory.api.RegionMap$Readiness prepare(net.minecraft.server.level.ServerLevel, net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, int, long);
+  public dev.chunkobservatory.api.RegionMap$Graph graph();
+  public dev.chunkobservatory.api.RegionMap$Plan plan(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, long, int);
+  public static long stretch(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos);
+}
+Compiled from "RegionMap.java"
+public final class dev.chunkobservatory.api.RegionMap$Graph {
+  public int nodes();
+  public int edges();
+  public java.util.List<net.minecraft.core.BlockPos> inner(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, int);
+  public dev.chunkobservatory.api.RegionMap$Plan plan(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, java.util.Set<java.lang.Long>, int);
+}
+Compiled from "RegionMap.java"
+public final class dev.chunkobservatory.api.RegionMap$Plan extends java.lang.Record {
+  public dev.chunkobservatory.api.RegionMap$Plan(java.util.List<net.minecraft.core.BlockPos>, java.util.List<java.lang.Long>, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.List<net.minecraft.core.BlockPos> waypoints();
+  public java.util.List<java.lang.Long> stretches();
+  public int expanded();
+}
+Compiled from "RegionMap.java"
+public final class dev.chunkobservatory.api.RegionMap$Readiness extends java.lang.Enum<dev.chunkobservatory.api.RegionMap$Readiness> {
+  public static final dev.chunkobservatory.api.RegionMap$Readiness READY;
+  public static final dev.chunkobservatory.api.RegionMap$Readiness BUILDING;
+  public static final dev.chunkobservatory.api.RegionMap$Readiness TOO_LARGE;
+  public static dev.chunkobservatory.api.RegionMap$Readiness[] values();
+  public static dev.chunkobservatory.api.RegionMap$Readiness valueOf(java.lang.String);
+}
+Compiled from "RegionMap.java"
+final class dev.chunkobservatory.api.RegionMap$Region {
+}
+Compiled from "RegionMap.java"
+public final class dev.chunkobservatory.api.RegionMap$Settings extends java.lang.Record {
+  public static final dev.chunkobservatory.api.RegionMap$Settings DEFAULT;
+  public dev.chunkobservatory.api.RegionMap$Settings(int, int, int, int, int);
+  public dev.chunkobservatory.api.RegionMap$Settings(int, int, int, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int maxRegions();
+  public int buildsPerCall();
+  public int ttl();
+  public int maxBlocked();
+  public int budgetMicros();
+}
+Compiled from "RouteSearch.java"
+public final class dev.chunkobservatory.api.RouteSearch {
+  public dev.chunkobservatory.api.RouteSearch(dev.chunkobservatory.api.RouteSearch$Mode, net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, java.util.function.ToIntFunction<net.minecraft.core.BlockPos>, int);
+  public dev.chunkobservatory.api.RouteSearch(dev.chunkobservatory.api.RouteSearch$Mode, net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, java.util.function.ToIntFunction<net.minecraft.core.BlockPos>, java.util.function.BiPredicate<net.minecraft.core.BlockPos, net.minecraft.core.BlockPos>, int);
+  public dev.chunkobservatory.api.RouteSearch$Status advance(int);
+  public java.util.List<net.minecraft.core.BlockPos> path();
+}
+Compiled from "RouteSearch.java"
+public final class dev.chunkobservatory.api.RouteSearch$Grid extends java.lang.Record {
+  public dev.chunkobservatory.api.RouteSearch$Grid(net.minecraft.core.BlockPos, int, int, int, byte[]);
+  public byte[] costs();
+  public int cost(net.minecraft.core.BlockPos);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.core.BlockPos origin();
+  public int width();
+  public int height();
+  public int depth();
+}
+Compiled from "RouteSearch.java"
+public final class dev.chunkobservatory.api.RouteSearch$Mode extends java.lang.Enum<dev.chunkobservatory.api.RouteSearch$Mode> {
+  public static final dev.chunkobservatory.api.RouteSearch$Mode GROUND;
+  public static final dev.chunkobservatory.api.RouteSearch$Mode FLY;
+  public static final dev.chunkobservatory.api.RouteSearch$Mode SWIM;
+  public static dev.chunkobservatory.api.RouteSearch$Mode[] values();
+  public static dev.chunkobservatory.api.RouteSearch$Mode valueOf(java.lang.String);
+}
+Compiled from "RouteSearch.java"
+public final class dev.chunkobservatory.api.RouteSearch$Status extends java.lang.Enum<dev.chunkobservatory.api.RouteSearch$Status> {
+  public static final dev.chunkobservatory.api.RouteSearch$Status SEARCHING;
+  public static final dev.chunkobservatory.api.RouteSearch$Status FOUND;
+  public static final dev.chunkobservatory.api.RouteSearch$Status UNREACHABLE;
+  public static final dev.chunkobservatory.api.RouteSearch$Status LIMIT;
+  public static dev.chunkobservatory.api.RouteSearch$Status[] values();
+  public static dev.chunkobservatory.api.RouteSearch$Status valueOf(java.lang.String);
+}
+Compiled from "SpatialMemory.java"
+public final class dev.chunkobservatory.api.SpatialMemory {
+  public static final int MAX_LIFETIME;
+  public static final int MAX_CAPACITY;
+  public dev.chunkobservatory.api.SpatialMemory(int);
+  public int capacity();
+  public int size();
+  public dev.chunkobservatory.api.SpatialMemory$Place remember(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, dev.chunkobservatory.api.SpatialMemory$Source, double, long, int);
+  public dev.chunkobservatory.api.SpatialMemory$Place remember(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, java.util.UUID, dev.chunkobservatory.api.SpatialMemory$Source, double, long, int);
+  public java.util.List<dev.chunkobservatory.api.SpatialMemory$Place> recall(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, long);
+  public java.util.List<dev.chunkobservatory.api.SpatialMemory$Cluster> clusters(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, int, long, int, boolean);
+  public dev.chunkobservatory.api.SpatialMemory$Place nearest(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, long, double);
+  public dev.chunkobservatory.api.SpatialMemory$Place lastKnown(java.util.UUID, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, long);
+  public double near(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, double, long);
+  public int penalty(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, long);
+  public java.util.function.ToIntFunction<net.minecraft.core.BlockPos> penalties(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, java.util.function.LongSupplier);
+  public void forget(dev.chunkobservatory.api.SpatialMemory$Kind);
+  public void forget(java.util.UUID);
+  public boolean expire(long);
+  public java.util.List<dev.chunkobservatory.api.SpatialMemory$Place> snapshot(long);
+  public net.minecraft.nbt.ListTag save(long);
+  public static dev.chunkobservatory.api.SpatialMemory load(net.minecraft.nbt.ListTag, long, int);
+}
+Compiled from "SpatialMemory.java"
+public final class dev.chunkobservatory.api.SpatialMemory$Cluster extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialMemory$Cluster(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.core.BlockPos, double, int, dev.chunkobservatory.api.SpatialMemory$Source);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.SpatialMemory$Kind kind();
+  public net.minecraft.core.BlockPos center();
+  public double weight();
+  public int places();
+  public dev.chunkobservatory.api.SpatialMemory$Source source();
+}
+Compiled from "SpatialMemory.java"
+public final class dev.chunkobservatory.api.SpatialMemory$Kind extends java.lang.Enum<dev.chunkobservatory.api.SpatialMemory$Kind> {
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind VISITED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind LAST_KNOWN_TARGET;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind FREQUENT_ROUTE;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind DANGER;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind NAVIGATION_FAILURE;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind SAFE;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind RESOURCE;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind SHELTER;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind FOOD;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind PLAYER_ACTIVITY;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind ENCOUNTER;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind SEARCHED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Kind CUSTOM;
+  public static dev.chunkobservatory.api.SpatialMemory$Kind[] values();
+  public static dev.chunkobservatory.api.SpatialMemory$Kind valueOf(java.lang.String);
+}
+Compiled from "SpatialMemory.java"
+public final class dev.chunkobservatory.api.SpatialMemory$Place extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialMemory$Place(dev.chunkobservatory.api.SpatialMemory$Kind, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, net.minecraft.core.BlockPos, java.util.UUID, dev.chunkobservatory.api.SpatialMemory$Source, double, long, int, int);
+  public double confidence(long);
+  public long age(long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.SpatialMemory$Kind kind();
+  public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension();
+  public net.minecraft.core.BlockPos pos();
+  public java.util.UUID subject();
+  public dev.chunkobservatory.api.SpatialMemory$Source source();
+  public double certainty();
+  public long tick();
+  public int lifetime();
+  public int reinforcements();
+}
+Compiled from "SpatialMemory.java"
+public final class dev.chunkobservatory.api.SpatialMemory$Source extends java.lang.Enum<dev.chunkobservatory.api.SpatialMemory$Source> {
+  public static final dev.chunkobservatory.api.SpatialMemory$Source PERCEIVED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Source INFERRED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Source PREDICTED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Source SHARED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Source LEARNED;
+  public static final dev.chunkobservatory.api.SpatialMemory$Source PROVIDED;
+  public static dev.chunkobservatory.api.SpatialMemory$Source[] values();
+  public static dev.chunkobservatory.api.SpatialMemory$Source valueOf(java.lang.String);
+}
+Compiled from "SpatialProfile.java"
+public final class dev.chunkobservatory.api.SpatialProfile extends java.lang.Record {
+  public static final dev.chunkobservatory.api.SpatialProfile EMPTY;
+  public dev.chunkobservatory.api.SpatialProfile(java.util.List<dev.chunkobservatory.api.SpatialProfile$Cell>, java.util.List<dev.chunkobservatory.api.SpatialProfile$Visit>);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Cell> territory(long);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Area> hotspots(int);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Corridor> corridors(int, int);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Area> construction(int, int);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Area> abandoned(long, long, int);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Area> territoryCandidates(long);
+  public dev.chunkobservatory.api.SpatialProfile$Cell likelyResidence();
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Cell> cells();
+  public java.util.List<dev.chunkobservatory.api.SpatialProfile$Visit> route();
+}
+Compiled from "SpatialProfile.java"
+public final class dev.chunkobservatory.api.SpatialProfile$Area extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialProfile$Area(dev.chunkobservatory.api.SpatialProfile$Cell, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.SpatialProfile$Cell cell();
+  public double score();
+}
+Compiled from "SpatialProfile.java"
+public final class dev.chunkobservatory.api.SpatialProfile$Cell extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialProfile$Cell(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, long, long, int, long, long, long, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension();
+  public long chunk();
+  public long ticks();
+  public int arrivals();
+  public long placed();
+  public long broken();
+  public long age();
+  public double residenceConfidence();
+}
+Compiled from "SpatialProfile.java"
+public final class dev.chunkobservatory.api.SpatialProfile$Corridor extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialProfile$Corridor(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, long, long, int, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension();
+  public long from();
+  public long to();
+  public int traversals();
+  public double score();
+}
+Compiled from "SpatialProfile.java"
+public final class dev.chunkobservatory.api.SpatialProfile$Visit extends java.lang.Record {
+  public dev.chunkobservatory.api.SpatialProfile$Visit(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, long, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension();
+  public long chunk();
+  public long tick();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad {
+  public dev.chunkobservatory.api.Squad(dev.chunkobservatory.api.Squad$Settings);
+  public dev.chunkobservatory.api.Squad$Settings settings();
+  public void settings(dev.chunkobservatory.api.Squad$Settings);
+  public int members();
+  public dev.chunkobservatory.api.Squad$RouteSharing routeSharing();
+  public void routeSharing(dev.chunkobservatory.api.Squad$RouteSharing);
+  public dev.chunkobservatory.api.Squad$Traffic traffic();
+  public dev.chunkobservatory.api.Squad$Member join(java.util.UUID, java.util.function.Supplier<net.minecraft.world.phys.Vec3>);
+  public boolean isEmpty();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$Call extends java.lang.Record {
+  public dev.chunkobservatory.api.Squad$Call(java.util.UUID, net.minecraft.world.phys.Vec3, java.util.UUID, double, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID from();
+  public net.minecraft.world.phys.Vec3 where();
+  public java.util.UUID threat();
+  public double urgency();
+  public long tick();
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Claim extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID owner();
+  public long until();
+  public int slot();
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Distress extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public java.util.UUID from();
+  public net.minecraft.world.phys.Vec3 where();
+  public java.util.UUID threat();
+  public double severity();
+  public long tick();
+  public int lifetime();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$Member implements dev.chunkobservatory.api.Movement$RouteShare {
+  public java.util.UUID id();
+  public boolean active();
+  public dev.chunkobservatory.api.Squad squad();
+  public void share(dev.chunkobservatory.api.Evidence$Estimate, long, int);
+  public java.util.List<dev.chunkobservatory.api.Evidence$Observation> received(long);
+  public boolean reserve(net.minecraft.core.BlockPos, int, long, int);
+  public boolean reservedByOther(net.minecraft.core.BlockPos, int, long);
+  public void release();
+  public boolean claim(java.lang.String, int, long, int);
+  public int slot(java.lang.String, long);
+  public java.util.UUID leader();
+  public boolean isLeader();
+  public net.minecraft.world.phys.Vec3 leaderPosition();
+  public boolean rally(net.minecraft.core.BlockPos, long, int);
+  public net.minecraft.core.BlockPos rally(long);
+  public void distress(net.minecraft.world.phys.Vec3, java.util.UUID, double, long, int);
+  public void calm();
+  public java.util.List<dev.chunkobservatory.api.Squad$Call> calls(long);
+  public boolean holds(java.lang.String, long);
+  public void unclaim(java.lang.String);
+  public java.util.List<net.minecraft.core.BlockPos> find(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, long);
+  public void offer(net.minecraft.core.BlockPos, net.minecraft.core.BlockPos, java.util.List<net.minecraft.core.BlockPos>, long);
+  public void leave();
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Rally extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.core.BlockPos pos();
+  public long until();
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Reservation extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.core.BlockPos pos();
+  public int radius();
+  public java.util.UUID owner();
+  public long until();
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Route extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.core.BlockPos start();
+  public net.minecraft.core.BlockPos goal();
+  public java.util.List<net.minecraft.core.BlockPos> nodes();
+  public long tick();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$RouteSharing extends java.lang.Enum<dev.chunkobservatory.api.Squad$RouteSharing> {
+  public static final dev.chunkobservatory.api.Squad$RouteSharing INDEPENDENT;
+  public static final dev.chunkobservatory.api.Squad$RouteSharing EXACT_SHARED;
+  public static dev.chunkobservatory.api.Squad$RouteSharing[] values();
+  public static dev.chunkobservatory.api.Squad$RouteSharing valueOf(java.lang.String);
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$Settings extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Squad$Settings DEFAULT;
+  public dev.chunkobservatory.api.Squad$Settings(int, int, dev.chunkobservatory.api.Squad$Sharing);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public int range();
+  public int maxMembers();
+  public dev.chunkobservatory.api.Squad$Sharing sharing();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$Sharing extends java.lang.Enum<dev.chunkobservatory.api.Squad$Sharing> {
+  public static final dev.chunkobservatory.api.Squad$Sharing NONE;
+  public static final dev.chunkobservatory.api.Squad$Sharing SIGHTINGS;
+  public static final dev.chunkobservatory.api.Squad$Sharing FULL;
+  public static dev.chunkobservatory.api.Squad$Sharing[] values();
+  public static dev.chunkobservatory.api.Squad$Sharing valueOf(java.lang.String);
+}
+Compiled from "Squad.java"
+final class dev.chunkobservatory.api.Squad$Sighting extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public dev.chunkobservatory.api.Evidence$Estimate estimate();
+  public java.util.UUID reporter();
+  public net.minecraft.world.phys.Vec3 from();
+  public long tick();
+  public int lifetime();
+}
+Compiled from "Squad.java"
+public final class dev.chunkobservatory.api.Squad$Traffic extends java.lang.Record {
+  public dev.chunkobservatory.api.Squad$Traffic(long, long, long, long, long, long);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long shared();
+  public long delivered();
+  public long reservations();
+  public long conflicts();
+  public long routesShared();
+  public long routesReused();
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics {
+  public static net.minecraft.world.phys.Vec3 away(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, double);
+  public static java.util.List<net.minecraft.world.phys.Vec3> searchPoints(net.minecraft.world.phys.Vec3, double, int, long);
+  public static net.minecraft.world.phys.Vec3 flankPoint(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, double, double);
+  public static net.minecraft.world.phys.Vec3 band(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, double, double);
+  public static void avoidRemembered(dev.chunkobservatory.api.Observatory$Agent);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> pursue(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, java.util.UUID>, dev.chunkobservatory.api.Tactics$Pursuit);
+  public static dev.chunkobservatory.api.Tactics$Stalker stalk(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, java.util.UUID>, dev.chunkobservatory.api.Tactics$Stalking);
+  public static dev.chunkobservatory.api.Tactics$Investigation investigate(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, dev.chunkobservatory.api.Evidence$Estimate>, dev.chunkobservatory.api.Tactics$Search);
+  public static java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, dev.chunkobservatory.api.Evidence$Estimate> lead(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, java.util.UUID>);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> retreat(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.world.phys.Vec3>, int, double);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> patrol(java.util.List<net.minecraft.core.BlockPos>, double, int);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> guard(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.core.BlockPos>, double, double);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> keepDistance(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.world.phys.Vec3>, double, double, double);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> seekCover(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.world.phys.Vec3>, int, int, double);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> flank(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.world.phys.Vec3>, java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, dev.chunkobservatory.api.Squad$Member>, double, double);
+  public static dev.chunkobservatory.api.Tactics$Resumable resumable(dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>, java.util.function.Predicate<dev.chunkobservatory.api.Observatory$Agent>, dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>);
+  public static java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, java.util.UUID> targets(java.util.function.ToDoubleBiFunction<dev.chunkobservatory.api.Observatory$Agent, dev.chunkobservatory.api.Evidence$Estimate>, double);
+  public static double proximity(dev.chunkobservatory.api.Observatory$Agent, dev.chunkobservatory.api.Evidence$Estimate);
+  public static dev.chunkobservatory.api.Cognition$Choice<dev.chunkobservatory.api.Observatory$Agent> learned(java.lang.String, java.util.function.ToDoubleFunction<dev.chunkobservatory.api.Observatory$Agent>, dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>);
+  public static dev.chunkobservatory.api.Deliberation$Option<dev.chunkobservatory.api.Observatory$Agent> learnedOption(java.lang.String, java.util.function.ToDoubleFunction<dev.chunkobservatory.api.Observatory$Agent>, dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>, boolean);
+  public static dev.chunkobservatory.api.Deliberation<dev.chunkobservatory.api.Observatory$Agent> deliberate(java.util.List<dev.chunkobservatory.api.Deliberation$Option<dev.chunkobservatory.api.Observatory$Agent>>, dev.chunkobservatory.api.Deliberation$Settings);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> wary(dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>, double, int);
+  public static dev.chunkobservatory.api.Tactics$Journey travel(java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, net.minecraft.core.BlockPos>, dev.chunkobservatory.api.RegionMap, dev.chunkobservatory.api.Tactics$Travel);
+  public static net.minecraft.world.phys.Vec3 ringPoint(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, int, int, double);
+  public static net.minecraft.world.phys.Vec3 formationPoint(net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3, int, double, dev.chunkobservatory.api.Tactics$Formation);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> regroup(dev.chunkobservatory.api.Squad$Member, double, double);
+  public static dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> trail(dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent>, int, int);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$1 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$10 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$11 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$12 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$13 {
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$2 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$3 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$4 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$5 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$6 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$7 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$8 implements java.util.function.Function<dev.chunkobservatory.api.Observatory$Agent, java.util.UUID> {
+  public java.util.UUID apply(dev.chunkobservatory.api.Observatory$Agent);
+  public java.lang.Object apply(java.lang.Object);
+}
+Compiled from "Tactics.java"
+class dev.chunkobservatory.api.Tactics$9 implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Formation extends java.lang.Enum<dev.chunkobservatory.api.Tactics$Formation> {
+  public static final dev.chunkobservatory.api.Tactics$Formation LINE;
+  public static final dev.chunkobservatory.api.Tactics$Formation COLUMN;
+  public static final dev.chunkobservatory.api.Tactics$Formation WEDGE;
+  public static dev.chunkobservatory.api.Tactics$Formation[] values();
+  public static dev.chunkobservatory.api.Tactics$Formation valueOf(java.lang.String);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Investigation implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Tactics$Phase phase();
+  public net.minecraft.world.phys.Vec3 origin();
+  public int visited();
+  public int skipped();
+  public int restarts();
+  public double confidence();
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Journey implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Tactics$Leg leg();
+  public int replans();
+  public java.lang.String reason();
+  public java.util.List<net.minecraft.core.BlockPos> waypoints();
+  public net.minecraft.core.BlockPos target();
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Leg extends java.lang.Enum<dev.chunkobservatory.api.Tactics$Leg> {
+  public static final dev.chunkobservatory.api.Tactics$Leg IDLE;
+  public static final dev.chunkobservatory.api.Tactics$Leg PREPARING;
+  public static final dev.chunkobservatory.api.Tactics$Leg LOCAL;
+  public static final dev.chunkobservatory.api.Tactics$Leg ROUTED;
+  public static final dev.chunkobservatory.api.Tactics$Leg ARRIVED;
+  public static final dev.chunkobservatory.api.Tactics$Leg FAILED;
+  public static dev.chunkobservatory.api.Tactics$Leg[] values();
+  public static dev.chunkobservatory.api.Tactics$Leg valueOf(java.lang.String);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Phase extends java.lang.Enum<dev.chunkobservatory.api.Tactics$Phase> {
+  public static final dev.chunkobservatory.api.Tactics$Phase IDLE;
+  public static final dev.chunkobservatory.api.Tactics$Phase APPROACH;
+  public static final dev.chunkobservatory.api.Tactics$Phase SEARCH;
+  public static final dev.chunkobservatory.api.Tactics$Phase FOUND;
+  public static final dev.chunkobservatory.api.Tactics$Phase ABANDONED;
+  public static dev.chunkobservatory.api.Tactics$Phase[] values();
+  public static dev.chunkobservatory.api.Tactics$Phase valueOf(java.lang.String);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Pursuit extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Tactics$Pursuit DEFAULT;
+  public dev.chunkobservatory.api.Tactics$Pursuit(double, double, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double speed();
+  public double reach();
+  public double repath();
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Resumable implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public boolean interrupted();
+  public int interruptions();
+  public int resumptions();
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Search extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Tactics$Search DEFAULT;
+  public dev.chunkobservatory.api.Tactics$Search(double, int, int, int, int, double);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double speed();
+  public int radius();
+  public int points();
+  public int pointTicks();
+  public int maxTicks();
+  public double minConfidence();
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$StalkPhase extends java.lang.Enum<dev.chunkobservatory.api.Tactics$StalkPhase> {
+  public static final dev.chunkobservatory.api.Tactics$StalkPhase IDLE;
+  public static final dev.chunkobservatory.api.Tactics$StalkPhase FOLLOW;
+  public static final dev.chunkobservatory.api.Tactics$StalkPhase HIDE;
+  public static final dev.chunkobservatory.api.Tactics$StalkPhase APPROACH;
+  public static final dev.chunkobservatory.api.Tactics$StalkPhase SEARCH;
+  public static dev.chunkobservatory.api.Tactics$StalkPhase[] values();
+  public static dev.chunkobservatory.api.Tactics$StalkPhase valueOf(java.lang.String);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Stalker implements dev.chunkobservatory.api.Cognition$Action<dev.chunkobservatory.api.Observatory$Agent> {
+  public dev.chunkobservatory.api.Tactics$StalkPhase phase();
+  public int exposures();
+  public dev.chunkobservatory.api.Cognition$Status tick(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(dev.chunkobservatory.api.Observatory$Agent);
+  public void stop(java.lang.Object);
+  public dev.chunkobservatory.api.Cognition$Status tick(java.lang.Object);
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Stalking extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Tactics$Stalking DEFAULT;
+  public dev.chunkobservatory.api.Tactics$Stalking(double, double, double, int, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double speed();
+  public double keep();
+  public double reach();
+  public int patience();
+  public int coverRadius();
+}
+Compiled from "Tactics.java"
+public final class dev.chunkobservatory.api.Tactics$Travel extends java.lang.Record {
+  public static final dev.chunkobservatory.api.Tactics$Travel DEFAULT;
+  public dev.chunkobservatory.api.Tactics$Travel(double, int, int, int, int, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public double speed();
+  public int direct();
+  public int margin();
+  public int maxReplans();
+  public int blockTicks();
+  public int planLimit();
+}
+Compiled from "TerrainAccess.java"
+public final class dev.chunkobservatory.api.TerrainAccess {
+  public static final int MAX_CHANGES;
+  public static dev.chunkobservatory.api.TerrainAccess breaking(java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState>);
+  public static dev.chunkobservatory.api.TerrainAccess placing(dev.chunkobservatory.api.TerrainAccess$BlockSupply);
+  public dev.chunkobservatory.api.TerrainAccess withDigging(boolean);
+  public dev.chunkobservatory.api.TerrainAccess withPlacing(dev.chunkobservatory.api.TerrainAccess$BlockSupply);
+  public dev.chunkobservatory.api.TerrainAccess withBreaking(java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState>);
+  public dev.chunkobservatory.api.TerrainAccess withPermission(java.util.function.BiPredicate<net.minecraft.world.entity.Mob, net.minecraft.core.BlockPos>);
+  public dev.chunkobservatory.api.TerrainAccess withDrops(boolean);
+  public dev.chunkobservatory.api.TerrainAccess withSpeed(double);
+  public dev.chunkobservatory.api.TerrainAccess withMaxChanges(int);
+  public boolean breaks();
+  public boolean digs();
+  public boolean places();
+  public int maxChanges();
+  public static void addGuard(dev.chunkobservatory.api.TerrainAccess$Guard);
+  public static void removeGuard(dev.chunkobservatory.api.TerrainAccess$Guard);
+  public static void limits(dev.chunkobservatory.api.TerrainAccess$Limits);
+  public static dev.chunkobservatory.api.TerrainAccess$Limits limits();
+}
+Compiled from "TerrainAccess.java"
+public interface dev.chunkobservatory.api.TerrainAccess$BlockSupply {
+  public abstract net.minecraft.world.level.block.state.BlockState peek(net.minecraft.world.entity.Mob);
+  public abstract boolean take(net.minecraft.world.entity.Mob);
+  public static dev.chunkobservatory.api.TerrainAccess$BlockSupply infinite(net.minecraft.world.level.block.state.BlockState);
+  public static dev.chunkobservatory.api.TerrainAccess$BlockSupply counted(net.minecraft.world.level.block.state.BlockState, int);
+}
+Compiled from "TerrainAccess.java"
+class dev.chunkobservatory.api.TerrainAccess$BlockSupply$1 implements dev.chunkobservatory.api.TerrainAccess$BlockSupply {
+  public net.minecraft.world.level.block.state.BlockState peek(net.minecraft.world.entity.Mob);
+  public boolean take(net.minecraft.world.entity.Mob);
+}
+Compiled from "TerrainAccess.java"
+class dev.chunkobservatory.api.TerrainAccess$BlockSupply$2 implements dev.chunkobservatory.api.TerrainAccess$BlockSupply {
+  public net.minecraft.world.level.block.state.BlockState peek(net.minecraft.world.entity.Mob);
+  public boolean take(net.minecraft.world.entity.Mob);
+}
+Compiled from "TerrainAccess.java"
+public final class dev.chunkobservatory.api.TerrainAccess$Change extends java.lang.Enum<dev.chunkobservatory.api.TerrainAccess$Change> {
+  public static final dev.chunkobservatory.api.TerrainAccess$Change BREAK;
+  public static final dev.chunkobservatory.api.TerrainAccess$Change PLACE;
+  public static dev.chunkobservatory.api.TerrainAccess$Change[] values();
+  public static dev.chunkobservatory.api.TerrainAccess$Change valueOf(java.lang.String);
+}
+Compiled from "TerrainAccess.java"
+public interface dev.chunkobservatory.api.TerrainAccess$Guard {
+  public abstract boolean allows(net.minecraft.server.level.ServerLevel, net.minecraft.world.entity.Mob, net.minecraft.core.BlockPos, dev.chunkobservatory.api.TerrainAccess$Change);
+}
+Compiled from "TerrainAccess.java"
+public final class dev.chunkobservatory.api.TerrainAccess$Limits extends java.lang.Record {
+  public static final dev.chunkobservatory.api.TerrainAccess$Limits DEFAULT;
+  public dev.chunkobservatory.api.TerrainAccess$Limits(boolean, int, int);
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public boolean enabled();
+  public int changesPerTick();
+  public int agentCooldownTicks();
+}
+Compiled from "TerrainAccess.java"
+public final class dev.chunkobservatory.api.TerrainAccess$Refusal extends java.lang.Enum<dev.chunkobservatory.api.TerrainAccess$Refusal> {
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal NONE;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal DISABLED;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal GRIEFING;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal FORBIDDEN;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal UNSAFE;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal PERMISSION;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal GUARD;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal EVENT;
+  public static final dev.chunkobservatory.api.TerrainAccess$Refusal NO_MATERIAL;
+  public static dev.chunkobservatory.api.TerrainAccess$Refusal[] values();
+  public static dev.chunkobservatory.api.TerrainAccess$Refusal valueOf(java.lang.String);
+}
+Compiled from "TerrainModel.java"
+final class dev.chunkobservatory.api.TerrainModel {
+}
+Compiled from "TerrainModel.java"
+class dev.chunkobservatory.api.TerrainModel$1 {
+}
+Compiled from "TerrainModel.java"
+final class dev.chunkobservatory.api.TerrainModel$Box implements net.minecraft.world.phys.shapes.Shapes$DoubleLineConsumer {
+  public void consume(double, double, double, double, double, double);
+}
+Compiled from "TerrainModel.java"
+interface dev.chunkobservatory.api.TerrainModel$Volume {
+  public abstract boolean available(int, int);
+  public abstract net.minecraft.world.level.block.state.BlockState state(net.minecraft.core.BlockPos$MutableBlockPos);
+  public abstract net.minecraft.world.level.BlockGetter getter();
+  public abstract int minY();
+  public abstract int maxY();
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork {
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Mark extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public long pos();
+  public boolean placed();
+  public dev.chunkobservatory.api.TerrainWork$Mark next();
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Rules {
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Search {
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Search$Node {
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Search$Status extends java.lang.Enum<dev.chunkobservatory.api.TerrainWork$Search$Status> {
+  public static final dev.chunkobservatory.api.TerrainWork$Search$Status SEARCHING;
+  public static final dev.chunkobservatory.api.TerrainWork$Search$Status FOUND;
+  public static final dev.chunkobservatory.api.TerrainWork$Search$Status UNREACHABLE;
+  public static final dev.chunkobservatory.api.TerrainWork$Search$Status LIMIT;
+  public static dev.chunkobservatory.api.TerrainWork$Search$Status[] values();
+  public static dev.chunkobservatory.api.TerrainWork$Search$Status valueOf(java.lang.String);
+}
+Compiled from "TerrainWork.java"
+final class dev.chunkobservatory.api.TerrainWork$Step extends java.lang.Record {
+  public final java.lang.String toString();
+  public final int hashCode();
+  public final boolean equals(java.lang.Object);
+  public net.minecraft.core.BlockPos target();
+  public java.util.List<net.minecraft.core.BlockPos> breaks();
+  public net.minecraft.core.BlockPos place();
+  public boolean pillar();
+  public int cost();
+}
