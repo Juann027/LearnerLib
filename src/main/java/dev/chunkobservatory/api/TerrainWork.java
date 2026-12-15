@@ -183,7 +183,10 @@ final class TerrainWork {
             int dx = to.getX() - x, dy = to.getY() - y, dz = to.getZ() - z;
             if (dx == 0 && dz == 0) {
                 if (dy == 1) return pillar(x, y, z);
-                if (dy == -1) return dig(x, y, z);
+                if (dy < 0) {
+                    var dig = dig(from);
+                    return dig != null && dig.target().equals(to) ? dig : null;
+                }
                 return null;
             }
             if (Math.abs(dx) + Math.abs(dz) != 1) {
@@ -276,16 +279,30 @@ final class TerrainWork {
             return new Step(new BlockPos(x, y + 1, z), breaks, place, true, cost);
         }
 
-        private Step dig(int x, int y, int z) {
-            if (!access.digging || !support(x, y - 2, z)) return null;
-            if (open(x, y - 1, z)) {
-                return null; // Not a dig: the walking planner handles plain falls.
-            }
+        /**
+         * Breaks the block under the feet and lands on the first support below it, within the safe drop;
+         * null when there is none, so a dig never opens a fall into a cave, fluid or unloaded terrain.
+         */
+        Step dig(BlockPos from) {
+            int x = from.getX(), y = from.getY(), z = from.getZ();
+            if (!access.digging) return null;
             var floor = state(x, y - 1, z);
-            if (floor == null) return null;
+            if (floor == null || open(floor, cursor)) {
+                return null; // Not a dig: plain falls come through the side moves.
+            }
             int c = breakCost(floor, x, y - 1, z);
             if (c < 0) return null;
-            return new Step(new BlockPos(x, y - 1, z), List.of(new BlockPos(x, y - 1, z)), null, false, WALK + c + 10);
+            for (int drop = 1; drop <= safeDrop; drop++) {
+                int below = y - drop - 1;
+                if (support(x, below, z)) {
+                    return new Step(new BlockPos(x, y - drop, z), List.of(new BlockPos(x, y - 1, z)), null, false,
+                            WALK * drop + c + 10);
+                }
+                if (!open(x, below, z)) {
+                    return null;
+                }
+            }
+            return null;
         }
     }
 
@@ -440,7 +457,7 @@ final class TerrainWork {
                 }
             }
             offer(node, rules.move(at, at.above()));
-            offer(node, rules.move(at, at.below()));
+            offer(node, rules.dig(at));
         }
 
         private void offer(Node from, Step step) {

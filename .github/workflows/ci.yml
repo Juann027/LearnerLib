@@ -78,6 +78,9 @@ jobs:
       - name: Chunk table and deferred steering checks
         if: always()
         run: ci/run-server.sh 900 build/ci/steering.log "OBS_STEER PASS" -I benchmarks/steering.gradle
+      - name: Terrain change checks
+        if: always()
+        run: ci/run-server.sh 900 build/ci/terrain.log "OBS_TERRAIN PASS" -I benchmarks/terrain.gradle
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -137,10 +137,13 @@ class TerrainWorkTest {
         var found = search(world, access, new BlockPos(0, 64, 0), new BlockPos(0, 61, 0));
         assertNotNull(found);
         assertEquals(3, found.changes());
-        // A cave under the goal: digging into it would fall, so it is not planned.
-        world.set(0, 59, 0, Blocks.AIR.defaultBlockState()).set(0, 58, 0, Blocks.AIR.defaultBlockState());
         var rules = new TerrainWork.Rules(world, access, null, ZOMBIE);
-        assertNull(rules.move(new BlockPos(0, 61, 0), new BlockPos(0, 60, 0)));
+        // A shallow pocket under the floor: the dig lands on its bottom, within the safe drop.
+        world.set(0, 59, 0, Blocks.AIR.defaultBlockState()).set(0, 58, 0, Blocks.AIR.defaultBlockState());
+        assertEquals(new BlockPos(0, 58, 0), rules.dig(new BlockPos(0, 61, 0)).target());
+        // A deep cave: digging into it would be a fall, so it is not planned.
+        for (int y = 52; y <= 57; y++) world.set(0, y, 0, Blocks.AIR.defaultBlockState());
+        assertNull(rules.dig(new BlockPos(0, 61, 0)));
         assertThrows(IllegalStateException.class,
                 () -> TerrainAccess.placing(TerrainAccess.BlockSupply.infinite(STONE)).withDigging(true));
     }
