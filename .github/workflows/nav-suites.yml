@@ -1,0 +1,65 @@
+# Navigation and geometry suites for a movement-driver change: the candidate and a base ref each run
+# every suite in a fresh flat world on the same runner. The CSVs are printed and uploaded.
+name: Nav suites
+
+on:
+  push:
+    branches: ['phase/2.4.0-terrain-interaction']
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref
+        default: phase/2.3.0-advanced-intelligence
+
+concurrency:
+  group: nav-suites-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  suite:
+    name: Suite ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [dynamic, default, stairs, terrain, slab-safety, mobility, geometry]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cand
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.base || 'phase/2.3.0-advanced-intelligence' }}
+          path: base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run base and candidate
+        run: |
+          mkdir -p out
+          for side in base cand; do
+            if [ "${{ matrix.suite }}" = geometry ]; then
+              timeout 2400 cand/benchmarks/run-suite.sh $side benchmarks/geometry.gradle "$PWD/out/$side-geometry.csv" OBS_GEOMETRY_REPEATS=1 || true
+            else
+              suite="${{ matrix.suite }}"; [ "$suite" = default ] && suite=""
+              timeout 2400 cand/benchmarks/run-suite.sh $side benchmarks/navigation.gradle "$PWD/out/$side-nav-${{ matrix.suite }}.csv" OBS_NAV_SUITE=$suite || true
+            fi
+          done
+      - name: Print results
+        if: always()
+        run: for f in out/*.csv; do echo "== $f"; cat "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nav-${{ matrix.suite }}
+          path: out/
