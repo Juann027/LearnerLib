@@ -1,6 +1,7 @@
 package dev.chunkobservatory;
 
 import dev.chunkobservatory.api.Observatory;
+import dev.chunkobservatory.api.TerrainAccess;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -19,6 +20,9 @@ final class ObservatoryConfig {
     static final ModConfigSpec.IntValue ADAPTIVE_MAX_CALLBACKS;
     static final ModConfigSpec.IntValue ADAPTIVE_TARGET_MICROS;
     static final ModConfigSpec.IntValue ADAPTIVE_TARGET_WAIT;
+    static final ModConfigSpec.BooleanValue TERRAIN_ENABLED;
+    static final ModConfigSpec.IntValue TERRAIN_CHANGES_PER_TICK;
+    static final ModConfigSpec.IntValue TERRAIN_AGENT_COOLDOWN;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -53,6 +57,18 @@ final class ObservatoryConfig {
                 .comment("Adaptive limits rise only while some agent has waited at least this many ticks past its turn.")
                 .defineInRange("adaptiveTargetWaitTicks", 3, 1, 100);
         builder.pop();
+        builder.push("terrain");
+        TERRAIN_ENABLED = builder
+                .comment("Allow mobs whose mod gave them terrain access to break and place blocks on their way.",
+                        "false refuses every such change on this server. Mob griefing rules apply either way.")
+                .define("enabled", TerrainAccess.Limits.DEFAULT.enabled());
+        TERRAIN_CHANGES_PER_TICK = builder
+                .comment("Most blocks such mobs may break or place in one level per server tick.")
+                .defineInRange("changesPerTick", TerrainAccess.Limits.DEFAULT.changesPerTick(), 1, 256);
+        TERRAIN_AGENT_COOLDOWN = builder
+                .comment("Shortest gap, in ticks, between two block changes by the same mob.")
+                .defineInRange("agentCooldownTicks", TerrainAccess.Limits.DEFAULT.agentCooldownTicks(), 0, 1200);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -67,6 +83,8 @@ final class ObservatoryConfig {
             runtime.adaptive(ADAPTIVE.get() ? new Observatory.Adaptive(new Observatory.Limits(
                     ADAPTIVE_BUDGET_MICROS.get() * 1000L, ADAPTIVE_MAX_CALLBACKS.get()),
                     ADAPTIVE_TARGET_MICROS.get() * 1000L, ADAPTIVE_TARGET_WAIT.get()) : null);
+            TerrainAccess.limits(new TerrainAccess.Limits(TERRAIN_ENABLED.get(), TERRAIN_CHANGES_PER_TICK.get(),
+                    TERRAIN_AGENT_COOLDOWN.get()));
         } catch (IllegalStateException notLoaded) {
             error.accept("Chunk Observatory config not loaded; using built-in scheduler defaults", notLoaded);
         }
