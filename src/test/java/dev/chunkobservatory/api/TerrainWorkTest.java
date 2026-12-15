@@ -92,10 +92,12 @@ class TerrainWorkTest {
         }
         var from = new BlockPos(0, 64, 0);
         var to = new BlockPos(7, 64, 0);
-        assertNull(search(world, breakStone().withMaxChanges(8), from, to)); // A wall three high: 12 breaks.
-        var found = search(world, breakStone().withMaxChanges(12), from, to);
+        // The cheapest way is a staircase over the wall: three breaks.
+        assertNull(search(world, breakStone().withMaxChanges(2), from, to));
+        var found = search(world, breakStone().withMaxChanges(3), from, to);
         assertNotNull(found);
-        assertEquals(12, found.changes());
+        assertEquals(3, found.changes());
+        assertEquals(to, found.path().getLast());
     }
 
     @Test void bridgesAGap() {
