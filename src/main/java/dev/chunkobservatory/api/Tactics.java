@@ -354,7 +354,12 @@ public final class Tactics {
                     case DIRECT, PERIPHERAL -> true;
                     default -> false;
                 };
-                if (watched && !was) exposures++;
+                if (watched && !was) {
+                    exposures++;
+                    // Freeze at once: any step toward the old goal is a step in plain view.
+                    if (goal != null) agent.movement().stop();
+                    goal = null;
+                }
             }
             if (watched) {
                 unseen = 0;
@@ -398,6 +403,10 @@ public final class Tactics {
             for (int budget = RAYS_PER_TICK; budget > 0 && coverNext < cover.size(); coverNext++) {
                 var stand = standable(level, block(cover.get(coverNext)));
                 if (stand == null || agent.memory().penalty(level.dimension(), stand, agent.now()) > 0) {
+                    continue;
+                }
+                // Cover must not bring the stalker closer to the subject while it is watched.
+                if (horizontal(Vec3.atBottomCenterOf(stand), eyes) + 0.5 < horizontal(self.position(), eyes)) {
                     continue;
                 }
                 budget--;
