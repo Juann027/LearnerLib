@@ -186,3 +186,30 @@ Com `Settings.persistent()`, memória e adaptação são salvas no mesmo anexo `
 ### Agendamento
 
 `agent.engage(ticks)` marca um agente como engajado (combate, perseguição): ele usa o intervalo próximo mesmo sem jogadores no alcance e fica fora da degradação. A degradação sob sobrecarga é opcional e vem desligada, mantendo o agendamento da 2.1.7: ative com `Observatory.degradation(true)` ou `/chunkobservatory degradation true`. Ativada, depois de 20 ticks consecutivos com atraso os agentes distantes e não engajados passam a usar o dobro do intervalo distante, e a degradação termina após 40 ticks sem atraso. A fila continua ordenada pelo instante devido, então nenhum agente deixa de ser atendido. `Observatory.metrics()` informa decisões concluídas, passos de movimento, despertares atendidos, atendimentos atrasados, atraso máximo, histograma de atraso, ticks degradados e agentes engajados. `stats().callbacks()` continua contando decisões e passos de movimento juntos. O orçamento padrão (2.000 µs, 256 callbacks) é um prazo cooperativo entre callbacks, não um limite de tempo real.
+
+## Interação com o terreno e stalking (2.4.0-dev)
+
+Tudo é opcional e vem desligado. Um driver sem `TerrainAccess` se comporta como na 2.3.0, e nenhuma assinatura pública existente mudou (ver `docs/API_SIGNATURES_2_4_0.txt`).
+
+### TerrainAccess
+
+`driver.terrain(acesso)` deixa o mob quebrar e colocar blocos quando a busca no chão não encontra rota (`UNREACHABLE` ou `SEARCH_LIMIT`). Uma busca A* por blocos planeja a passagem, com no máximo `withMaxChanges` mudanças (padrão 8, teto 32), e o executor faz uma mudança por vez, revalidando cada passo contra o mundo atual.
+
+```java
+var acesso = TerrainAccess.breaking(estado -> estado.is(BlockTags.DIRT) || estado.is(BlockTags.LOGS))
+        .withDigging(true)                                   // cavar para baixo até um apoio dentro da queda segura
+        .withPlacing(TerrainAccess.BlockSupply.counted(Blocks.COBBLESTONE.defaultBlockState(), 32)) // ponte e pilar
+        .withPermission((mob, pos) -> !pos.closerThan(vila, 32))
+        .withDrops(true);                                    // padrão: drops caem no chão
+agente.movement().terrain(acesso);                           // null desliga
+```
+
+Cada mudança passa, nesta ordem, por: limites do servidor (seção `terrain` da configuração: `enabled`, `changesPerTick` = 8 por mundo, `agentCooldownTicks` = 10 por mob), regra `mobGriefing`, chunk carregado, altura de construção e borda do mundo, blocos proibidos (qualquer bloco com entidade, como baús e fornalhas, portais, bedrock, spawners e a tag `chunkobservatory:never_modify`), portas, blocos que seguram água, lava ou areia, o predicado do mod, `withPermission`, os `TerrainAccess.Guard` registrados com `TerrainAccess.addGuard` (para mods de proteção) e os eventos do NeoForge (`onEntityDestroyBlock`, `onBlockPlace`). Uma recusa desliga as mudanças daquele mob por 200 ticks e aparece em `driver.terrainRefusal()`. O tempo para quebrar segue a dureza do bloco e `withSpeed`. Material infinito só existe se o mod pedir (`BlockSupply.infinite`).
+
+Limitações: só corpos de uma coluna (largura até 1 bloco, altura até 3). O planejamento só começa quando a busca no chão falha, então um desvio longo que existe é preferido a um atalho cavando. Rotas com mudanças não são compartilhadas no squad, e o `RegionMap` não é invalidado pelas mudanças do próprio mob (expira pelo prazo normal).
+
+### Stalking
+
+`Tactics.stalk(alvo, Tactics.Stalking)` segue um alvo que o agente vê, a `keep` blocos atrás dele e fora do cone de visão (custo extra nas células à frente do alvo). Quando o alvo olha para o agente, ele para no mesmo tick e procura cobertura num raio de `coverRadius` que não o aproxime do alvo; sem cobertura, fica parado. Depois de `patience` ticks sem ser visto, ou quando já está a `keep` blocos, aproxima-se por trás e devolve `SUCCESS` ao chegar a `reach`. Sem observação atual, vai até a última posição conhecida (`SEARCH`). `phase()` e `exposures()` expõem o estado. O stalker só lê o que o agente percebe: a posição observada e para onde o alvo olha.
+
+O exemplo `AdaptiveExamples.intruder` junta stalking, investigação e acesso a terreno num zumbi vanilla.

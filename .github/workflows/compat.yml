@@ -1,0 +1,54 @@
+# Public API and region-file compatibility of this branch against a base ref (benchmarks/compat.py),
+# plus the full public signature listing of the candidate for docs/API_SIGNATURES_*.txt.
+name: Compat
+
+on:
+  push:
+    branches: ['phase/2.4.0-terrain-interaction']
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref
+        default: phase/2.3.0-advanced-intelligence
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  compat:
+    name: API and region compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cand
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.base || 'phase/2.3.0-advanced-intelligence' }}
+          path: base
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build both jars
+        run: |
+          for side in base cand; do (cd $side && ./gradlew --console=plain jar); done
+          ls base/build/libs cand/build/libs
+      - name: Compare
+        run: |
+          old=$(ls base/build/libs/*.jar | grep -v -- '-sources' | head -1)
+          new=$(ls cand/build/libs/*.jar | grep -v -- '-sources' | head -1)
+          python3 cand/benchmarks/compat.py "$old" "$new"
+          classes=$(unzip -Z1 "$new" | grep '^dev/chunkobservatory/api/.*\.class$' | sed 's/\.class$//; s#/#.#g' | sort)
+          javap -public -cp "$new" $classes > signatures.txt
+          echo "== signatures"; cat signatures.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-signatures
+          path: signatures.txt
