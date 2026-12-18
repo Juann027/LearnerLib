@@ -33,5 +33,5 @@ A arena verifica com essas configurações que um zumbi preso numa sala de terra
    - Quando você olha para ele, ele para ou vai para trás de cobertura e não se aproxima enquanto é observado.
    - Alguns segundos sem ser visto, ele chega por trás a cerca de dois blocos.
    - Se você sumir de vista, ele vai até a última posição em que viu você.
-   - Fechado numa cabana de terra, ele quebra blocos macios ou cava até você. Pedra, baús e fornalhas ficam intactos. Com `/gamerule mobGriefing false` ele não altera nenhum bloco.
+   - Fechado numa cabana de terra ou pedra, ele quebra blocos ou cava até você. Baús, fornalhas e blocos mais duros que pedregulho, como ferro e obsidiana, ficam intactos. Com `/gamerule mobGriefing false` ele não altera nenhum bloco.
 5. O teste falha se o zumbi andar na sua direção enquanto é observado, atacar, quebrar baú ou fornalha, alterar blocos com `mobGriefing` desligado ou se o jogo travar.
