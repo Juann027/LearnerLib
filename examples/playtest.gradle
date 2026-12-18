@@ -1,0 +1,11 @@
+// Manual play test of the 2.4.0 intruder against a real player. Use with examples/run.gradle:
+//   ./gradlew -I examples/run.gradle -I examples/playtest.gradle runClient
+// The automatic example arenas stay off in this run.
+allprojects {
+    afterEvaluate {
+        neoForge.runs.create('client') {
+            client()
+            systemProperty 'examplemod.playtest', 'true'
+        }
+    }
+}

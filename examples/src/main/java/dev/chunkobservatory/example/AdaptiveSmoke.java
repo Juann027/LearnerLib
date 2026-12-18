@@ -48,6 +48,7 @@ public final class AdaptiveSmoke {
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
+        if (IntruderPlaytest.ENABLED) return; // Manual play test: no automatic checks, no halt.
         level = event.getServer().overworld();
         var spawn = level.getSharedSpawnPos();
         int x = spawn.getX() >> 4, z = spawn.getZ() >> 4;
@@ -97,6 +98,7 @@ public final class AdaptiveSmoke {
 
     @SubscribeEvent
     public static void post(ServerTickEvent.Post event) {
+        if (IntruderPlaytest.ENABLED) return; // Manual play test: no automatic checks, no halt.
         if (done || ++tick < 0) return;
         if (tick == 0) {
             for (int x = 0; x <= 30; x++) {

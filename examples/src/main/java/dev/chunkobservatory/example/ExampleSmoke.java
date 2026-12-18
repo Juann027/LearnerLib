@@ -98,6 +98,7 @@ public final class ExampleSmoke {
 
     @SubscribeEvent
     public static void start(ServerStartedEvent event) {
+        if (IntruderPlaytest.ENABLED) return; // Manual play test: no automatic checks, no halt.
         level = event.getServer().overworld();
         level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, event.getServer());
         event.getServer().tickRateManager().setTickRate(100);
@@ -125,6 +126,7 @@ public final class ExampleSmoke {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void post(ServerTickEvent.Post event) {
+        if (IntruderPlaytest.ENABLED) return; // Manual play test: no automatic checks, no halt.
         if (tick > 220) {
             // The 2.2.0 examples share the server; halt once they have reported.
             if (AdaptiveSmoke.done()) event.getServer().halt(false);

@@ -22,3 +22,16 @@ Execute `./gradlew -I examples/run.gradle -I examples/integrated.gradle runClien
 Toda mudança passa pelas verificações da biblioteca: a regra `mobGriefing`, blocos protegidos, blocos com entidade (baús, fornalhas), a tag `chunkobservatory:never_modify`, os limites do servidor na seção `terrain` da configuração (8 mudanças por tick por mundo e 1 por NPC a cada 10 ticks) e qualquer `TerrainAccess.Guard` que um mod de proteção registre. Os drops caem no chão. O corpo precisa ter no máximo um bloco de largura e três de altura.
 
 A arena verifica com essas configurações que um zumbi preso numa sala de terra sai cavando e chega ao destino. A linha `OBS_INTRUDER PASS` indica sucesso. A perseguição a jogadores não é verificada na arena porque o servidor de teste não tem jogadores. A suíte de terreno (`-I benchmarks/terrain.gradle`) verifica o stalking com um porco.
+
+### Teste manual contra um jogador
+
+1. Na branch `phase/2.4.0-terrain-interaction`, execute `./gradlew -I examples/run.gradle -I examples/playtest.gradle runClient`. Nesse modo as arenas automáticas ficam desligadas e o jogo não fecha sozinho.
+2. Crie um mundo plano com cheats ativados e use `/gamemode survival` (o invasor ignora jogadores no criativo) e `/time set night` (o zumbi queima de dia).
+3. Invoque o zumbi com `/summon minecraft:zombie ~8 ~ ~ {Tags:["examplemod_intruder"]}`. O log mostra `OBS_PLAYTEST intruder attached`. Esse zumbi perde os objetivos vanilla e não ataca, porque atacar fica a cargo do mod que usa a biblioteca.
+4. Observe:
+   - De costas para ele, o zumbi segue a alguns blocos de distância.
+   - Quando você olha para ele, ele para ou vai para trás de cobertura e não se aproxima enquanto é observado.
+   - Alguns segundos sem ser visto, ele chega por trás a cerca de dois blocos.
+   - Se você sumir de vista, ele vai até a última posição em que viu você.
+   - Fechado numa cabana de terra, ele quebra blocos macios ou cava até você. Pedra, baús e fornalhas ficam intactos. Com `/gamerule mobGriefing false` ele não altera nenhum bloco.
+5. O teste falha se o zumbi andar na sua direção enquanto é observado, atacar, quebrar baú ou fornalha, alterar blocos com `mobGriefing` desligado ou se o jogo travar.
