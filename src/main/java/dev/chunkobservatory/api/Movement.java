@@ -21,6 +21,7 @@ import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.EventHooks;
 
 /** Movement helpers for opt-in agents. Call from the owning server thread. */
 public final class Movement {
@@ -145,6 +146,21 @@ public final class Movement {
         private int searches, repairs, repaired, replans, failures, reused;
         private RouteShare share;
         private long expansions;
+        // Terrain changes (since 2.4.0-dev): off until a mod passes an access.
+        private TerrainAccess terrain;
+        private TerrainAccess.Refusal terrainRefusal = TerrainAccess.Refusal.NONE;
+        private long terrainOffUntil;
+        private long lastChange = Long.MIN_VALUE / 2;
+        private TerrainWork.Rules workRules;
+        private TerrainWork.Search workSearch;
+        private boolean workRoute;
+        private TerrainWork.Step pending;
+        private final ArrayList<BlockPos> breaksLeft = new ArrayList<>();
+        private BlockPos placeLeft;
+        private BlockPos breaking;
+        private long breakStart;
+        private int breakTicks;
+        private int lastStage = -1;
 
         public Driver(Mob mob) {
             this(mob, null);
@@ -208,6 +224,11 @@ public final class Movement {
             this.penalty = penalty;
         }
 
+        /** The planner's cost penalty, or null; for tactics that add to it and restore it. */
+        ToIntFunction<BlockPos> penaltyFunction() {
+            return penalty;
+        }
+
         /**
          * Shares routes with other drivers (since 2.2.0). Before searching, the driver asks for a
          * recent route to the same goal from an adjacent start; after a successful search it offers
@@ -216,6 +237,38 @@ public final class Movement {
          */
         public void share(RouteShare share) {
             this.share = share;
+        }
+
+        /**
+         * Lets this driver break, dig or place blocks when no walking route exists (since 2.4.0-dev); null,
+         * the default, turns it off. See {@link TerrainAccess} for every check made before a change.
+         */
+        public void terrain(TerrainAccess access) {
+            if (access == terrain) {
+                return;
+            }
+            terrain = access;
+            terrainOffUntil = 0;
+            terrainRefusal = TerrainAccess.Refusal.NONE;
+            resetPlan();
+            if (goal != null && state != State.ARRIVED) {
+                state = State.PLANNING;
+            }
+        }
+
+        /** The terrain access, or null when this driver changes no blocks (since 2.4.0-dev). */
+        public TerrainAccess terrain() {
+            return terrain;
+        }
+
+        /** Why the last terrain change was refused; NONE after one succeeded or before any (since 2.4.0-dev). */
+        public TerrainAccess.Refusal terrainRefusal() {
+            return terrainRefusal;
+        }
+
+        /** Whether the current route breaks or places blocks (since 2.4.0-dev). */
+        public boolean changesTerrain() {
+            return workRoute || workSearch != null;
         }
 
         /** Why the last plan failed; NONE after a successful plan (since 2.2.0). */
@@ -288,6 +341,9 @@ public final class Movement {
                 if (index < path.size() || state != State.PLANNING) {
                     return state;
                 }
+            }
+            if (workSearch != null) {
+                return advanceWork(level, work);
             }
             if (search == null) {
                 if (now < nextPlan) {
@@ -388,6 +444,10 @@ public final class Movement {
                     }
                 } else {
                     path = List.of();
+                    if (beginWork(level, body)) {
+                        state = State.PLANNING;
+                        return state;
+                    }
                     plannedGoal = null;
                     fail(result == RouteSearch.Status.LIMIT ? Failure.SEARCH_LIMIT : Failure.UNREACHABLE);
                 }
@@ -562,6 +622,10 @@ public final class Movement {
         }
 
         private void follow(ServerLevel level) {
+            if (workRoute) {
+                followWork(level);
+                return;
+            }
             // Revalidation reads the current world; planning caches are not reused here. Repeated
             // queries within this one step share a small memo that is discarded with the step.
             model.revalidating();
@@ -814,6 +878,257 @@ public final class Movement {
                     && model.segment(mob.getX(), mob.getZ(), end, feet);
         }
 
+        /** Starts the terrain-changing search after the walking search failed; false when it does not apply. */
+        private boolean beginWork(ServerLevel level, NavigationProfile body) {
+            if (terrain == null || mode != RouteSearch.Mode.GROUND || tail != null || origin == null
+                    || plannedGoal == null || level.getGameTime() < terrainOffUntil
+                    || !TerrainAccess.limits().enabled() || !TerrainWork.Rules.supports(body)
+                    || !EventHooks.canEntityGrief(level, mob)) {
+                return false;
+            }
+            workRules = new TerrainWork.Rules(volume, terrain, mob, body);
+            if (!terrain.breaks() && workRules.material == null) {
+                workRules = null;
+                return false;
+            }
+            searches++;
+            workSearch = new TerrainWork.Search(workRules, origin, plannedGoal, penalty, TerrainWork.NODE_LIMIT);
+            return true;
+        }
+
+        private State advanceWork(ServerLevel level, int work) {
+            var result = workSearch.advance(Math.clamp(work, 1, 32) * 2);
+            if (result == TerrainWork.Search.Status.SEARCHING) {
+                return state;
+            }
+            expansions += workSearch.expanded;
+            var found = workSearch.path();
+            workSearch = null;
+            model.clear();
+            if (result == TerrainWork.Search.Status.FOUND && !found.isEmpty()) {
+                consecutiveFailures = 0;
+                failure = Failure.NONE;
+                path = found;
+                index = 0;
+                age = 0;
+                workRoute = true;
+                pending = null;
+                state = State.MOVING;
+                advancePath(level);
+                return state;
+            }
+            workRules = null;
+            plannedGoal = null;
+            path = List.of();
+            return fail(result == TerrainWork.Search.Status.LIMIT ? Failure.SEARCH_LIMIT : Failure.UNREACHABLE);
+        }
+
+        /**
+         * Follows a terrain-changing route: at each waypoint the move is checked again against the world,
+         * its blocks are broken and placed one change at a time, and only then does the mob move.
+         */
+        private void followWork(ServerLevel level) {
+            model.revalidating();
+            long now = level.getGameTime();
+            BlockPos next = path.get(index);
+            Vec3 target = waypoint(next);
+            if (pending != null && breaksLeft.isEmpty() && placeLeft == null && reachedWork(target)) {
+                pending = null;
+                index++;
+                age = 0;
+                if (index == path.size()) {
+                    state = arrivalState();
+                    halt();
+                    workRoute = false;
+                    return;
+                }
+                next = path.get(index);
+                target = waypoint(next);
+            }
+            var from = index > 0 ? path.get(index - 1) : origin;
+            if (pending == null) {
+                pending = workRules.move(from, next);
+                if (pending == null) {
+                    totalInvalidated++;
+                    resetPlan();
+                    replans++;
+                    nextPlan = now;
+                    state = State.PLANNING;
+                    return;
+                }
+                breaksLeft.clear();
+                breaksLeft.addAll(pending.breaks());
+                placeLeft = pending.place();
+                age = 0;
+                waypointTimeout = 40 + pending.changes() * (TerrainAccess.limits().agentCooldownTicks() + 20);
+            }
+            if (++age > waypointTimeout) {
+                totalTimeouts++;
+                failure = Failure.STUCK;
+                resetPlan();
+                replans++;
+                nextPlan = now + 1;
+                state = State.PLANNING;
+                return;
+            }
+            if (!changeTerrain(level, from)) {
+                return;
+            }
+            mob.getMoveControl().setWantedPosition(target.x, target.y, target.z, speed);
+            steerTarget = target;
+            steeredAt = now;
+            if (headings != null) {
+                headings.accept(this);
+            }
+        }
+
+        private boolean reachedWork(Vec3 target) {
+            return mob.position().distanceToSqr(target) < 0.40 && Math.abs(mob.getY() - target.y) < 0.5;
+        }
+
+        /** Makes at most one change; true once the move needs no more changes. */
+        private boolean changeTerrain(ServerLevel level, BlockPos from) {
+            long now = level.getGameTime();
+            while (!breaksLeft.isEmpty()) {
+                var pos = breaksLeft.getFirst();
+                var current = level.getBlockState(pos);
+                if (current.getFluidState().isEmpty() && current.getCollisionShape(level, pos).isEmpty()
+                        && !TerrainWork.hazard(current)) {
+                    breaksLeft.removeFirst();
+                    stopBreaking();
+                    continue;
+                }
+                steerTarget = null;
+                if (!inReach(pos)) {
+                    approach(from);
+                    return false;
+                }
+                mob.getMoveControl().setWantedPosition(mob.getX(), mob.getY(), mob.getZ(), 0);
+                mob.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+                if (!pos.equals(breaking)) {
+                    stopBreaking();
+                    var refusal = TerrainWork.check(level, mob, terrain, pos, TerrainAccess.Change.BREAK);
+                    if (refusal != TerrainAccess.Refusal.NONE) {
+                        refuse(level, refusal);
+                        return false;
+                    }
+                    int ticks = TerrainWork.breakTicks(current.getDestroySpeed(level, pos), terrain.speed);
+                    if (!TerrainWork.reserve(level, pos, mob, ticks + 40)) {
+                        return false; // Another mob is working on this block.
+                    }
+                    breaking = pos;
+                    breakStart = now;
+                    breakTicks = ticks;
+                    waypointTimeout += ticks;
+                }
+                long done = now - breakStart;
+                if (done < breakTicks) {
+                    int stage = (int) (10 * done / breakTicks);
+                    if (stage != lastStage) {
+                        lastStage = stage;
+                        level.destroyBlockProgress(mob.getId(), pos, stage);
+                    }
+                    if (done % 5 == 0) {
+                        mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                    return false;
+                }
+                if (now < lastChange + TerrainAccess.limits().agentCooldownTicks() || !TerrainWork.spend(level)) {
+                    return false;
+                }
+                var refusal = TerrainWork.breakBlock(level, mob, terrain, pos);
+                stopBreaking();
+                if (refusal != TerrainAccess.Refusal.NONE) {
+                    refuse(level, refusal);
+                    return false;
+                }
+                lastChange = now;
+                terrainRefusal = TerrainAccess.Refusal.NONE;
+                breaksLeft.removeFirst();
+                model.clear();
+                return false;
+            }
+            if (placeLeft == null) {
+                return true;
+            }
+            steerTarget = null;
+            var pos = placeLeft;
+            if (!level.getBlockState(pos).canBeReplaced()) {
+                // Something filled the cell; the move is checked again from the start.
+                pending = null;
+                return false;
+            }
+            if (pending.pillar()) {
+                var center = Vec3.atBottomCenterOf(pos);
+                double off = Math.abs(mob.getX() - center.x) + Math.abs(mob.getZ() - center.z);
+                if (mob.getY() < pos.getY() + 1) {
+                    mob.getMoveControl().setWantedPosition(center.x, mob.getY(), center.z, speed);
+                    if (mob.onGround() && off < 0.4) {
+                        mob.getJumpControl().jump();
+                    }
+                    return false;
+                }
+            } else if (!inReach(pos)) {
+                approach(from);
+                return false;
+            }
+            var material = terrain.supply.peek(mob);
+            if (material == null) {
+                refuse(level, TerrainAccess.Refusal.NO_MATERIAL);
+                return false;
+            }
+            if (!level.isUnobstructed(material, pos, net.minecraft.world.phys.shapes.CollisionContext.empty())) {
+                return false; // A mob or player stands there; wait.
+            }
+            if (now < lastChange + TerrainAccess.limits().agentCooldownTicks() || !TerrainWork.spend(level)) {
+                return false;
+            }
+            var refusal = TerrainWork.placeBlock(level, mob, terrain, pos);
+            if (refusal != TerrainAccess.Refusal.NONE) {
+                refuse(level, refusal);
+                return false;
+            }
+            lastChange = now;
+            terrainRefusal = TerrainAccess.Refusal.NONE;
+            placeLeft = null;
+            model.clear();
+            return true;
+        }
+
+        private boolean inReach(BlockPos pos) {
+            return mob.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= 4.5 * 4.5;
+        }
+
+        private void approach(BlockPos from) {
+            if (from != null) {
+                var back = waypoint(from);
+                mob.getMoveControl().setWantedPosition(back.x, back.y, back.z, speed);
+            }
+        }
+
+        /** A refused change turns terrain changes off for a while and replans without them. */
+        private void refuse(ServerLevel level, TerrainAccess.Refusal refusal) {
+            terrainRefusal = refusal;
+            TerrainWork.totalRefused++;
+            terrainOffUntil = level.getGameTime() + TerrainWork.REFUSAL_TICKS;
+            failures++;
+            resetPlan();
+            replans++;
+            nextPlan = level.getGameTime();
+            state = State.PLANNING;
+        }
+
+        private void stopBreaking() {
+            if (breaking != null) {
+                if (mob.level() instanceof ServerLevel level) {
+                    level.destroyBlockProgress(mob.getId(), breaking, -1);
+                    TerrainWork.release(level, breaking, mob);
+                }
+                breaking = null;
+                lastStage = -1;
+            }
+        }
+
         private State arrivalState() {
             return plannedGoal != null && goal.equals(requestedGoal) ? State.ARRIVED : State.PLANNING;
         }
@@ -867,6 +1182,13 @@ public final class Movement {
             if (model != null) {
                 model.clear();
             }
+            workSearch = null;
+            workRules = null;
+            workRoute = false;
+            pending = null;
+            breaksLeft.clear();
+            placeLeft = null;
+            stopBreaking();
         }
 
         private void halt() {

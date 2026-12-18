@@ -1,0 +1,10 @@
+// Terrain change checks (dedicated server, disposable flat world):
+// ./gradlew -I benchmarks/terrain.gradle runServer   -> prints OBS_TERRAIN lines and OBS_TERRAIN PASS
+allprojects {
+    plugins.withId('java') {
+        sourceSets.main.java.srcDir(layout.projectDirectory.dir('benchmarks/src/terrain/java'))
+        tasks.named('jar').configure {
+            exclude 'dev/chunkobservatory/api/TerrainSuite*'
+        }
+    }
+}

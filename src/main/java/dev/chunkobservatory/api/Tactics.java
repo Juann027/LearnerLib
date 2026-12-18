@@ -244,6 +244,253 @@ public final class Tactics {
         };
     }
 
+    // ---------------------------------------------------------------- stalking
+
+    /** Stalking phases reported by {@link Stalker#phase()} (since 2.4.0-dev). */
+    public enum StalkPhase { IDLE, FOLLOW, HIDE, APPROACH, SEARCH }
+
+    /**
+     * Stalking settings (since 2.4.0-dev).
+     *
+     * @param speed       movement speed
+     * @param keep        distance kept behind the subject while following, 4 to 24 blocks
+     * @param reach       distance at which the stalk succeeds, 1 to 4 blocks
+     * @param patience    ticks unseen before closing in from behind, 0 to 1200
+     * @param coverRadius how far to look for cover when the subject looks at the stalker, 2 to 16 blocks
+     */
+    public record Stalking(double speed, double keep, double reach, int patience, int coverRadius) {
+        public static final Stalking DEFAULT = new Stalking(1.0, 10, 2.0, 60, 8);
+
+        public Stalking {
+            check(speed);
+            if (!(keep >= 4) || keep > 24 || !(reach >= 1) || reach > 4 || patience < 0 || patience > 1200
+                    || coverRadius < 2 || coverRadius > 16) {
+                throw new IllegalArgumentException("Invalid stalking settings");
+            }
+        }
+    }
+
+    /**
+     * Follows a subject unseen and closes in from behind (since 2.4.0-dev). It knows only what the agent's
+     * evidence says: while the subject is observed it keeps {@code keep} blocks behind it, out of its view;
+     * when the subject looks at the stalker (one sight check every four ticks, from the subject's eyes) it
+     * breaks line of sight at the nearest cover it finds, or stands still when there is none; after
+     * {@code patience} ticks unseen, or once within {@code keep}, it approaches from behind. When the
+     * subject is only predicted or remembered it goes to that position and fails there if the subject is
+     * not found. While active it adds a cost to cells in front of the subject to the driver's own penalty,
+     * and restores the driver's penalty on stop. SUCCESS within {@code reach}; FAILURE when the subject is
+     * lost or routes stay blocked. Combine with {@link Movement.Driver#terrain} to let the stalker dig or
+     * build its way after the subject.
+     */
+    public static final class Stalker implements Cognition.Action<Observatory.Agent> {
+        private static final int LOOK_TICKS = 4;
+        private static final int CANDIDATES = 8;
+        private static final int RAYS_PER_TICK = 2;
+        private final Function<Observatory.Agent, UUID> target;
+        private final Stalking settings;
+        private StalkPhase phase = StalkPhase.IDLE;
+        private BlockPos goal;
+        private int blocked;
+        private long nextLook;
+        private boolean watched;
+        private int unseen;
+        private int exposures;
+        private List<Vec3> cover;
+        private int coverNext;
+        private BlockPos hide;
+        private Vec3 seenAt;
+        private Vec3 seenLook;
+        private java.util.function.ToIntFunction<BlockPos> saved;
+        private boolean installed;
+
+        Stalker(Function<Observatory.Agent, UUID> target, Stalking settings) {
+            this.target = Objects.requireNonNull(target);
+            this.settings = Objects.requireNonNull(settings);
+        }
+
+        public StalkPhase phase() { return phase; }
+
+        /** Times the subject looked at the stalker. */
+        public int exposures() { return exposures; }
+
+        @Override public Cognition.Status tick(Observatory.Agent agent) {
+            var subject = target.apply(agent);
+            var estimate = subject == null ? null : agent.evidence().estimate(subject, agent.now());
+            if (estimate == null) {
+                stop(agent);
+                return Cognition.Status.FAILURE;
+            }
+            agent.engage(40);
+            var level = agent.level();
+            var self = agent.mob();
+            var where = estimate.position();
+            double distance = horizontal(self.position(), where);
+            boolean close = distance <= settings.reach() && Math.abs(self.getY() - where.y) < 2.5;
+            if (estimate.knowledge() != Evidence.Knowledge.OBSERVED) {
+                phase = StalkPhase.SEARCH;
+                watched = false;
+                if (close) {
+                    stop(agent);
+                    return Cognition.Status.FAILURE;
+                }
+                return go(agent, block(where));
+            }
+            agent.memory().remember(SpatialMemory.Kind.LAST_KNOWN_TARGET, level.dimension(), block(estimate.observed()),
+                    subject, SpatialMemory.Source.PERCEIVED, estimate.confidence(), agent.now(), 1_200);
+            if (close) {
+                stop(agent);
+                return Cognition.Status.SUCCESS;
+            }
+            // Only an observed subject is read, and only what the stalker sees: where it is and where it looks.
+            var body = level.getEntity(subject) instanceof net.minecraft.world.entity.LivingEntity living
+                    && living.position().distanceToSqr(estimate.observed()) < 4 ? living : null;
+            seenAt = where;
+            seenLook = body == null ? flat(where.subtract(self.position())) : flat(body.getLookAngle());
+            install(agent);
+            if (agent.now() >= nextLook) {
+                nextLook = agent.now() + LOOK_TICKS;
+                boolean was = watched;
+                watched = body != null && switch (Environment.visibility(level, body, self.getEyePosition(), 48)) {
+                    case DIRECT, PERIPHERAL -> true;
+                    default -> false;
+                };
+                if (watched && !was) {
+                    exposures++;
+                    // Freeze at once: any step toward the old goal is a step in plain view.
+                    if (goal != null) agent.movement().stop();
+                    goal = null;
+                }
+            }
+            if (watched) {
+                unseen = 0;
+                phase = StalkPhase.HIDE;
+                return hide(agent, body);
+            }
+            cover = null;
+            hide = null;
+            unseen++;
+            Vec3 point;
+            if (unseen >= settings.patience() || distance <= settings.keep()) {
+                phase = StalkPhase.APPROACH;
+                point = where.subtract(seenLook.scale(Math.min(1.5, settings.reach() * 0.75)));
+            } else {
+                phase = StalkPhase.FOLLOW;
+                point = where.subtract(seenLook.scale(settings.keep()));
+            }
+            return go(agent, block(point));
+        }
+
+        /** Breaks line of sight: the nearest sampled cover the subject cannot see, or standing still. */
+        private Cognition.Status hide(Observatory.Agent agent, net.minecraft.world.entity.LivingEntity body) {
+            var level = agent.level();
+            var self = agent.mob();
+            double eye = self.getEyeHeight();
+            var eyes = body.getEyePosition();
+            if (hide != null) {
+                if (clear(level, eyes, Vec3.atBottomCenterOf(hide).add(0, eye, 0), agent)) {
+                    hide = null; // The subject moved and now sees that spot.
+                } else {
+                    return go(agent, hide);
+                }
+            }
+            if (cover == null) {
+                cover = new ArrayList<>(searchPoints(self.position(), settings.coverRadius(), CANDIDATES,
+                        self.getUUID().getLeastSignificantBits() ^ agent.now()));
+                var from = self.position();
+                cover.sort(java.util.Comparator.comparingDouble(point -> horizontal(point, from)));
+                coverNext = 0;
+            }
+            for (int budget = RAYS_PER_TICK; budget > 0 && coverNext < cover.size(); coverNext++) {
+                var stand = standable(level, block(cover.get(coverNext)));
+                if (stand == null || agent.memory().penalty(level.dimension(), stand, agent.now()) > 0) {
+                    continue;
+                }
+                // Cover must not bring the stalker closer to the subject while it is watched.
+                if (horizontal(Vec3.atBottomCenterOf(stand), eyes) + 0.5 < horizontal(self.position(), eyes)) {
+                    continue;
+                }
+                budget--;
+                if (!clear(level, eyes, Vec3.atBottomCenterOf(stand).add(0, eye, 0), agent)) {
+                    hide = stand;
+                    return go(agent, hide);
+                }
+            }
+            if (coverNext >= cover.size()) {
+                // No cover nearby: freeze until the subject looks away.
+                if (goal != null) agent.movement().stop();
+                goal = null;
+            }
+            return Cognition.Status.RUNNING;
+        }
+
+        private Cognition.Status go(Observatory.Agent agent, BlockPos next) {
+            var state = agent.movement().state();
+            if (goal == null || !goal.closerThan(next, 2.5) || state == Movement.State.IDLE
+                    || state == Movement.State.ARRIVED) {
+                goal = next;
+                agent.movement().moveTo(goal, mode(agent), settings.speed());
+            } else if (state == Movement.State.BLOCKED) {
+                if (++blocked >= BLOCKED_LIMIT) {
+                    failedRoute(agent, goal);
+                    stop(agent);
+                    return Cognition.Status.FAILURE;
+                }
+                agent.movement().moveTo(goal, mode(agent), settings.speed());
+            }
+            return Cognition.Status.RUNNING;
+        }
+
+        /** Adds a cost to cells in front of the subject, within 24 blocks and 60 degrees of its look. */
+        private void install(Observatory.Agent agent) {
+            if (installed) {
+                return;
+            }
+            installed = true;
+            var driver = agent.movement();
+            saved = driver.penaltyFunction();
+            var base = saved;
+            driver.penalty(pos -> {
+                int cost = base == null ? 0 : base.applyAsInt(pos);
+                var at = seenAt;
+                var look = seenLook;
+                if (at != null && look != null) {
+                    double dx = pos.getX() + 0.5 - at.x, dz = pos.getZ() + 0.5 - at.z;
+                    double length = Math.sqrt(dx * dx + dz * dz);
+                    if (length > 1 && length < 24 && (dx * look.x + dz * look.z) / length > 0.5) {
+                        cost += 16;
+                    }
+                }
+                return Math.min(64, cost);
+            });
+        }
+
+        @Override public void stop(Observatory.Agent agent) {
+            if (installed) {
+                agent.movement().penalty(saved);
+                installed = false;
+                saved = null;
+            }
+            if (goal != null) agent.movement().stop();
+            goal = null;
+            blocked = 0;
+            cover = null;
+            hide = null;
+            unseen = 0;
+            watched = false;
+            phase = StalkPhase.IDLE;
+        }
+
+        private static Vec3 flat(Vec3 direction) {
+            double length = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
+            return length < 1.0E-6 ? new Vec3(1, 0, 0) : new Vec3(direction.x / length, 0, direction.z / length);
+        }
+    }
+
+    /** A {@link Stalker} of the subject returned by {@code target} (since 2.4.0-dev). */
+    public static Stalker stalk(Function<Observatory.Agent, UUID> target, Stalking settings) {
+        return new Stalker(target, settings);
+    }
+
     // ---------------------------------------------------------------- investigation
 
     /** Investigation phases reported by {@link Investigation#phase()}. */

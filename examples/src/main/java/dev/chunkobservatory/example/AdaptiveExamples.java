@@ -12,11 +12,13 @@ import dev.chunkobservatory.api.NavigationProfile;
 import dev.chunkobservatory.api.Observatory;
 import dev.chunkobservatory.api.SpatialMemory;
 import dev.chunkobservatory.api.Tactics;
+import dev.chunkobservatory.api.TerrainAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -192,6 +194,51 @@ public final class AdaptiveExamples {
                 action.stop(agent);
             }
         };
+    }
+
+    // ------------------------------------------------------------------ intruder (2.4.0)
+
+    /**
+     * A zombie-like intruder that stalks players it has seen: it follows out of their sight, hides
+     * when watched, closes in from behind and investigates the last known position when contact is
+     * lost. When the way is shut it breaks soft blocks, digs down and bridges or pillars with a small
+     * stock of cobblestone. Terrain changes go through the library's checks: {@code mobGriefing},
+     * protected blocks, block entities, the {@code chunkobservatory:never_modify} tag, the server
+     * limits and any {@link TerrainAccess.Guard} a protection mod registers. Drops fall on the ground.
+     */
+    public static Observatory.Agent intruder(Mob mob) {
+        var target = Tactics.targets(Tactics::proximity, 0.1);
+        var stalk = Tactics.stalk(target, Tactics.Stalking.DEFAULT);
+        var investigate = Tactics.investigate(Tactics.lead(target), Tactics.Search.DEFAULT);
+        Cognition.Action<Observatory.Agent> program = agent -> {
+            var subject = target.apply(agent);
+            var estimate = subject == null ? null : agent.evidence().estimate(subject, agent.now());
+            if (estimate == null) {
+                return Cognition.Status.FAILURE;
+            }
+            if (estimate.knowledge() == Evidence.Knowledge.OBSERVED) {
+                investigate.stop(agent);
+                // SUCCESS means "in reach behind the target": your mod decides how to attack.
+                return stalk.tick(agent) == Cognition.Status.FAILURE ? Cognition.Status.FAILURE : Cognition.Status.RUNNING;
+            }
+            stalk.stop(agent);
+            return investigate.tick(agent);
+        };
+        var agent = api(mob).attach(mob, id("intruder"), Observatory.Settings.STANDARD, program);
+        agent.visionTargets(ServerPlayer.class, player -> !((ServerPlayer) player).isCreative());
+        agent.movement().terrain(intruderTerrain());
+        return agent;
+    }
+
+    /** Soft blocks only (dirt, sand, wood, leaves...), digging allowed, 32 cobblestone per intruder. */
+    static TerrainAccess intruderTerrain() {
+        return TerrainAccess.breaking(state -> {
+                    float hardness = state.getBlock().defaultDestroyTime();
+                    return hardness >= 0 && hardness <= 2.0f;
+                })
+                .withDigging(true)
+                .withPlacing(TerrainAccess.BlockSupply.counted(Blocks.COBBLESTONE.defaultBlockState(), 32))
+                .withMaxChanges(12);
     }
 
     // ------------------------------------------------------------------ custom navigation profile
